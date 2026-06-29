@@ -1,0 +1,49 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /powerhours/{phId} {
+      // Anyone can read public power hours
+      allow read: if resource.data.isPublic == true;
+      
+      // Authenticated users can read their own or shared power hours
+      allow read: if request.auth != null && (
+        resource.data.userId == request.auth.uid || 
+        (resource.data.collaborators != null && request.auth.uid in resource.data.collaborators) ||
+        (resource.data.collaboratorEmails != null && request.auth.token.email in resource.data.collaboratorEmails)
+      );
+      
+      // Authenticated users can create new power hours (must set their own userId)
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      
+      // Update allowed for owners, collaborators, OR someone using a valid invite token
+      allow update: if request.auth != null && (
+        // Owner or Existing Collaborator can edit everything
+        resource.data.userId == request.auth.uid || 
+        (resource.data.collaborators != null && request.auth.uid in resource.data.collaborators) ||
+        (resource.data.collaboratorEmails != null && request.auth.token.email in resource.data.collaboratorEmails) ||
+        
+        // Secure Invite Link logic: Allow users to add themselves to collaborators ONLY if they provide the secret token
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['collaborators', 'consumedToken']) &&
+          resource.data.inviteToken != null &&
+          request.resource.data.consumedToken == resource.data.inviteToken
+        )
+      );
+
+      // Deletion remains owner-only
+      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      // Anyone can read public profiles
+      allow read: if resource.data.isProfilePublic == true;
+      
+      // Authenticated users can read their own profile
+      allow read: if request.auth != null && request.auth.uid == userId;
+      
+      // Authenticated users can create/update their own profile
+      allow create, update: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
