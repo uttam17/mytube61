@@ -8,6 +8,7 @@ import { Library } from '@/components/Library';
 import { Suspense } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { ensureOwnerAccessDoc } from '@/lib/powerhourAccess';
 
 function HomeContent() {
   const router = useRouter();
@@ -28,7 +29,9 @@ function HomeContent() {
         userDisplayName: user.displayName || 'User',
         clips: [],
         createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       });
+      await ensureOwnerAccessDoc(docRef.id, {});
       router.push(`/editor?id=${docRef.id}`);
     } catch (error) {
       console.error("Error creating draft:", error);

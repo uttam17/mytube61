@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { clipsForSave, createEmptyClip, normalizeClip, normalizeClips } from '@/lib/clips';
 
 export interface Clip {
   id: string;
@@ -16,29 +17,24 @@ interface PowerHourState {
   isPlayingPowerHour: boolean;
   currentPlaybackSlotIndex: number;
   isLibraryOpen: boolean;
-  
-  // Actions
+  canEdit: boolean;
+
   setActiveSlot: (index: number) => void;
   updateClip: (index: number, clipData: Partial<Clip>) => void;
   setPlayingPowerHour: (isPlaying: boolean) => void;
   setCurrentPlaybackSlot: (index: number) => void;
   clearSlot: (index: number) => void;
   setLibraryOpen: (isOpen: boolean) => void;
-  loadPowerHour: (savedClips: Clip[]) => void;
+  loadPowerHour: (savedClips: unknown) => void;
   reorderClips: (newClips: Clip[]) => void;
+  setCanEdit: (canEdit: boolean) => void;
   isFullscreen: boolean;
   toggleFullscreen: () => void;
   lastLocalEditAt: number;
   setLastLocalEditAt: (time: number) => void;
 }
 
-const initialClips = Array.from({ length: 61 }).map((_, i) => ({
-  id: crypto.randomUUID?.() || Math.random().toString(36).substring(7),
-  slot: i + 1,
-  url: '',
-  start: 0,
-  end: 60,
-}));
+const initialClips = Array.from({ length: 61 }).map((_, i) => createEmptyClip(i + 1));
 
 export const usePowerHourStore = create<PowerHourState>((set) => ({
   clips: initialClips,
@@ -48,49 +44,47 @@ export const usePowerHourStore = create<PowerHourState>((set) => ({
   isLibraryOpen: false,
   isFullscreen: false,
   lastLocalEditAt: 0,
-  
+  canEdit: false,
+
   setActiveSlot: (index) => set({ activeSlotIndex: index }),
-  
+
   setLastLocalEditAt: (time) => set({ lastLocalEditAt: time }),
 
   toggleFullscreen: () => set((state) => ({ isFullscreen: !state.isFullscreen })),
-  
+
+  setCanEdit: (canEdit) => set({ canEdit }),
+
   updateClip: (index, clipData) => set((state) => {
+    if (!state.canEdit) return state;
     const newClips = [...state.clips];
-    newClips[index] = { ...newClips[index], ...clipData };
+    newClips[index] = normalizeClip({ ...newClips[index], ...clipData }, index + 1);
     return { clips: newClips, lastLocalEditAt: Date.now() };
   }),
-  
-  setPlayingPowerHour: (isPlaying) => set({ isPlayingPowerHour: isPlaying }),
-  
-  setCurrentPlaybackSlot: (index) => set({ currentPlaybackSlotIndex: index }),
-  
-  setLibraryOpen: (isOpen) => set({ isLibraryOpen: isOpen }),
-  
-  loadPowerHour: (savedClips) => set((state) => {
-    // Create a fresh 61-slot array
-    const fullClips = Array.from({ length: 61 }).map((_, i) => ({
-      id: crypto.randomUUID?.() || Math.random().toString(36).substring(7),
-      slot: i + 1,
-      url: '',
-      start: 0,
-      end: 60,
-    }));
 
-    // Fill in the saved clips at their designated slots
-    savedClips.forEach((clip: any) => {
+  setPlayingPowerHour: (isPlaying) => set({ isPlayingPowerHour: isPlaying }),
+
+  setCurrentPlaybackSlot: (index) => set({ currentPlaybackSlotIndex: index }),
+
+  setLibraryOpen: (isOpen) => set({ isLibraryOpen: isOpen }),
+
+  loadPowerHour: (savedClips) => set(() => {
+    const fullClips = Array.from({ length: 61 }).map((_, i) => createEmptyClip(i + 1));
+    const normalized = normalizeClips(savedClips);
+
+    normalized.forEach((clip) => {
       const index = clip.slot - 1;
       if (index >= 0 && index < 61) {
-        fullClips[index] = { ...fullClips[index], ...clip };
+        fullClips[index] = { ...fullClips[index], ...clip, slot: index + 1 };
       }
     });
 
-    return { 
+    return {
       clips: fullClips,
     };
   }),
 
   clearSlot: (index) => set((state) => {
+    if (!state.canEdit) return state;
     const newClips = [...state.clips];
     newClips[index] = {
       ...newClips[index],
@@ -102,11 +96,13 @@ export const usePowerHourStore = create<PowerHourState>((set) => ({
   }),
 
   reorderClips: (newClips) => set((state) => {
-    // Re-assign slot numbers to maintain 1-61 sequence based on array index
+    if (!state.canEdit) return state;
     const normalizedClips = newClips.map((clip, i) => ({
-      ...clip,
-      slot: i + 1
+      ...normalizeClip(clip, i + 1),
+      slot: i + 1,
     }));
-    return { clips: normalizedClips };
+    return { clips: normalizedClips, lastLocalEditAt: Date.now() };
   }),
 }));
+
+export { clipsForSave };

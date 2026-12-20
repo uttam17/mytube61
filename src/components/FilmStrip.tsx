@@ -4,6 +4,7 @@ import { Reorder } from 'framer-motion';
 import { usePowerHourStore } from '@/store/usePowerHourStore';
 import { extractYouTubeVideoId } from '@/lib/utils';
 import { useRef, useEffect } from 'react';
+import { SafeImage } from '@/components/SafeImage';
 
 export function FilmStrip() {
   const { 
@@ -12,7 +13,8 @@ export function FilmStrip() {
     setActiveSlot,
     isPlayingPowerHour,
     currentPlaybackSlotIndex,
-    reorderClips
+    reorderClips,
+    canEdit,
   } = usePowerHourStore();
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -37,7 +39,7 @@ export function FilmStrip() {
   return (
     <div className="bg-surface-dark border-t-2 md:border-t-4 border-surface-light p-2 md:p-4 h-36 md:h-48 flex flex-col gap-1 md:gap-2 font-mono shrink-0">
       <div className="text-[10px] md:text-xs text-text-muted flex justify-between tracking-widest px-1">
-        <span>SEQ. <span className="hidden xs:inline">(DRAG TO REORDER)</span></span>
+        <span>SEQ. {canEdit ? <span className="hidden xs:inline">(DRAG TO REORDER)</span> : <span className="hidden xs:inline">(WATCH)</span>}</span>
         <span>61 CLIPS / 61 MINS</span>
       </div>
       
@@ -48,7 +50,7 @@ export function FilmStrip() {
         <Reorder.Group 
           axis="x" 
           values={clips} 
-          onReorder={reorderClips}
+          onReorder={canEdit ? reorderClips : () => undefined}
           className="flex gap-2 min-w-max h-full items-center"
         >
           {clips.map((clip, index) => {
@@ -75,10 +77,11 @@ export function FilmStrip() {
                 >
                   {hasContent && videoId ? (
                     <div className="absolute inset-0 pointer-events-none">
-                      <img 
-                        src={`https://img.youtube.com/vi/${videoId}/mqdefault.jpg`} 
+                      <SafeImage
+                        src={`https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`}
                         alt={`Slot ${clip.slot}`}
-                        className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity"
+                        sizes="160px"
+                        className="object-cover opacity-60 group-hover:opacity-100 transition-opacity"
                       />
                       <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black to-transparent h-8" />
                     </div>
