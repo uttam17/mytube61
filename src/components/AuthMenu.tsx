@@ -26,7 +26,11 @@ export function AuthMenu() {
   if (!user) {
     return (
       <button 
-        onClick={() => login()}
+        onClick={() => {
+          login().catch((error) => {
+            console.error('Google sign-in failed:', error);
+          });
+        }}
         className="flex items-center gap-2 bg-primary text-black px-4 py-1.5 rounded-full font-bold text-xs hover:bg-primary-hover transition-all shadow-[0_0_15px_rgba(255,90,0,0.2)]"
       >
         <LogIn size={14} />

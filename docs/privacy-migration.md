@@ -25,4 +25,8 @@ Clip `slot`, `start`, and `end` values are normalized in the app when reading an
 
 ## Preview hosting
 
-Firebase Auth authorized domains must include the preview host, for example `mytube-61-pro--<channel>-<hash>.web.app`, or Google sign-in will fail on preview URLs. Static export also needs the existing Hosting rewrites for `/editor`, `/community`, and `/profile`.
+Firebase Auth authorized domains must include the preview host, for example `mytube-61-pro--dec-fixes-ivpiip5d.web.app`, or Google sign-in will fail on preview URLs. Static export also needs the existing Hosting rewrites for `/editor`, `/community`, and `/profile`.
+
+Until the new Firestore rules are deployed, sign-in still works for allowlisted testers. Writes to `users/{uid}/private/account` and `emailIndex/{email}` are skipped if production returns `permission-denied`.
+
+Sign-in is currently limited to the allowlist in `src/lib/signInAllowlist.ts`. Override the list with `NEXT_PUBLIC_SIGNIN_ALLOWLIST=email1,email2`, or disable the gate with `NEXT_PUBLIC_SIGNIN_ALLOWLIST=off` when public sign-ups open. Firestore rules stay open to any authenticated user so opening sign-ups does not require a rules redeploy.

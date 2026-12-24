@@ -16,7 +16,11 @@ function HomeContent() {
 
   const handleCreateDraft = async () => {
     if (!user) {
-      await login();
+      try {
+        await login();
+      } catch (error) {
+        console.error('Google sign-in failed:', error);
+      }
       return;
     }
 
