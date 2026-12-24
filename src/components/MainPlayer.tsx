@@ -257,15 +257,17 @@ export function MainPlayer() {
     }
 
     const slotChanged = loadedSlotRef.current !== displaySlotIndex;
-    if (!slotChanged && loadedSlotRef.current !== -1) return;
 
     try {
       if (isPlayingPowerHour) {
-        player.loadVideoById({
-          videoId,
-          startSeconds: currentClip?.start || 0,
-        });
-      } else {
+        if (slotChanged || loadedSlotRef.current === -1) {
+          player.loadVideoById({
+            videoId,
+            startSeconds: currentClip?.start || 0,
+          });
+        }
+        player.playVideo();
+      } else if (slotChanged || loadedSlotRef.current === -1) {
         player.cueVideoById({
           videoId,
           startSeconds: currentClip?.start || 0,
@@ -452,7 +454,7 @@ export function MainPlayer() {
         )}
 
         {showAirPlayTip && (
-          <div className="absolute inset-x-3 top-3 z-30 bg-black/90 border border-surface-light rounded-xl px-3 py-3 text-[11px] font-mono text-text-muted leading-relaxed">
+          <div className="absolute inset-x-3 top-3 z-30 bg-black border border-surface-light rounded-xl px-3 py-3 text-[11px] font-mono text-text-muted leading-relaxed shadow-2xl">
             <p className="text-text-main uppercase tracking-widest text-[10px] mb-1">AirPlay / TV</p>
             <p>
               Embedded YouTube players often cannot show the system AirPlay button. On iPhone, open Control Center,
@@ -518,7 +520,7 @@ export function MainPlayer() {
             aria-label="Previous clip"
           >
             <SkipBack size={18} />
-            <span>Prev</span>
+            <span className={isTvMode ? 'hidden sm:inline' : ''}>Prev</span>
           </button>
           <button
             type="button"
@@ -535,7 +537,7 @@ export function MainPlayer() {
             className="h-12 min-w-12 md:h-14 md:min-w-16 px-3 rounded-xl bg-surface border border-surface-light text-text-main hover:border-primary hover:text-primary flex items-center justify-center gap-1 font-mono text-[10px] uppercase tracking-widest active:scale-95"
             aria-label="Skip to next clip"
           >
-            <span>Skip</span>
+            <span className={isTvMode ? 'hidden sm:inline' : ''}>Skip</span>
             <SkipForward size={18} />
           </button>
           {isTvMode && (
@@ -551,7 +553,7 @@ export function MainPlayer() {
               <button
                 type="button"
                 onClick={toggleTvMode}
-                className="h-12 px-3 rounded-xl bg-surface border border-surface-light text-text-muted hover:text-primary font-mono text-[10px] uppercase tracking-widest"
+                className="h-12 px-3 rounded-xl bg-surface border border-surface-light text-text-muted hover:text-primary font-mono text-[10px] uppercase tracking-widest whitespace-nowrap"
               >
                 Exit TV
               </button>

@@ -86,9 +86,9 @@ export function HomeClient() {
         </div>
       </header>
 
-      <nav className="lg:hidden flex items-center justify-center gap-6 px-4 py-2 bg-surface-dark border-b border-surface-light text-[10px] font-mono tracking-widest uppercase text-text-muted">
-        <Link href="/" className="text-primary">Library</Link>
-        <Link href="/community" className="hover:text-primary">Community</Link>
+      <nav className="lg:hidden flex items-center justify-center gap-6 px-4 py-1 bg-surface-dark border-b border-surface-light text-[10px] font-mono tracking-widest uppercase text-text-muted">
+        <Link href="/" className="min-h-11 px-3 inline-flex items-center text-primary">Library</Link>
+        <Link href="/community" className="min-h-11 px-3 inline-flex items-center hover:text-primary">Community</Link>
       </nav>
 
       <main className="flex-1 bg-[radial-gradient(ellipse_at_top,_var(--color-surface)_0%,_var(--color-background)_100%)] p-4 md:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
