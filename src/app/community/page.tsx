@@ -1,12 +1,12 @@
 'use client';
 
-import { useAuthStore } from '@/store/useAuthStore';
 import { useEffect, useState } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, where, orderBy, onSnapshot } from 'firebase/firestore';
-import { Users, User, ArrowRight, LayoutGrid, Globe, ShieldCheck } from 'lucide-react';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { Users, User, ArrowRight, Globe, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { AuthMenu } from '@/components/AuthMenu';
+import { SafeImage } from '@/components/SafeImage';
 
 interface CommunityUser {
   id: string;
@@ -16,7 +16,6 @@ interface CommunityUser {
 }
 
 export default function CommunityPage() {
-  const { user: currentUser } = useAuthStore();
   const [users, setUsers] = useState<CommunityUser[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -91,7 +90,9 @@ export default function CommunityPage() {
                 <div className="flex items-center gap-4 mb-6">
                   <div className="w-16 h-16 rounded-xl overflow-hidden border border-surface-light shadow-lg">
                     {user.photoURL ? (
-                      <img src={user.photoURL} alt={user.displayName} className="w-full h-full object-cover" />
+                      <div className="relative w-full h-full">
+                        <SafeImage src={user.photoURL} alt={user.displayName} className="object-cover" sizes="64px" />
+                      </div>
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-surface-dark text-text-muted">
                         <User size={32} strokeWidth={1} />
@@ -144,7 +145,7 @@ export default function CommunityPage() {
           </div>
           <div className="text-right">
             <p className="text-[10px] font-mono text-text-muted uppercase tracking-tight max-w-xs leading-relaxed italic">
-              The community grid only shows creators who have enabled "Public Profile" in their settings.
+              The community grid only shows creators who have enabled &quot;Public Profile&quot; in their settings.
             </p>
           </div>
         </div>

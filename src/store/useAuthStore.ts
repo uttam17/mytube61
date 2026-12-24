@@ -1,49 +1,108 @@
 import { create } from 'zustand';
 import { User, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { deleteField, doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { isEmailAllowedToSignIn, SIGN_IN_INVITE_ONLY_MESSAGE } from '@/lib/signInAllowlist';
 
 interface AuthState {
   user: User | null;
   loading: boolean;
+  authNotice: string | null;
   login: () => Promise<void>;
   logout: () => Promise<void>;
+  clearAuthNotice: () => void;
+}
+
+function isPermissionDenied(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'permission-denied';
+}
+
+async function writeOptionalProfileDoc(write: () => Promise<void>) {
+  try {
+    await write();
+  } catch (error) {
+    if (isPermissionDenied(error)) {
+      console.warn('Skipping profile write until the updated Firestore rules are deployed.');
+      return;
+    }
+    throw error;
+  }
+}
+
+async function syncUserProfile(user: User) {
+  const userRef = doc(db, 'users', user.uid);
+  const userSnap = await getDoc(userRef);
+  const email = user.email?.toLowerCase() || '';
+
+  if (!userSnap.exists()) {
+    await setDoc(userRef, {
+      displayName: user.displayName,
+      photoURL: user.photoURL,
+      isProfilePublic: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } else if (userSnap.data().email) {
+    await updateDoc(userRef, {
+      email: deleteField(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  if (email) {
+    await writeOptionalProfileDoc(() =>
+      setDoc(doc(db, 'users', user.uid, 'private', 'account'), {
+        email,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await writeOptionalProfileDoc(() =>
+      setDoc(doc(db, 'emailIndex', email), {
+        uid: user.uid,
+        displayName: user.displayName || '',
+        photoURL: user.photoURL || '',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  }
 }
 
 export const useAuthStore = create<AuthState>((set) => {
-  // Listen for auth changes immediately
   onAuthStateChanged(auth, async (user) => {
+    if (user && !isEmailAllowedToSignIn(user.email)) {
+      try {
+        await signOut(auth);
+      } catch (error) {
+        console.error('Failed to sign out a non-allowlisted user:', error);
+      }
+      set({ user: null, loading: false, authNotice: SIGN_IN_INVITE_ONLY_MESSAGE });
+      return;
+    }
+
     if (user) {
-      // Ensure user document exists in Firestore
-      const userRef = doc(db, 'users', user.uid);
-      const userSnap = await getDoc(userRef);
-      
-      if (!userSnap.exists()) {
-        await setDoc(userRef, {
-          displayName: user.displayName,
-          photoURL: user.photoURL,
-          email: user.email,
-          isProfilePublic: true, // Default to public as requested
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+      try {
+        await syncUserProfile(user);
+      } catch (error) {
+        console.error('Failed to sync user profile:', error);
       }
     }
-    set({ user, loading: false });
+    set({ user, loading: false, authNotice: user ? null : useAuthStore.getState().authNotice });
   });
 
   return {
     user: null,
     loading: true,
+    authNotice: null,
     login: async () => {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({
-        prompt: 'select_account'
+        prompt: 'select_account',
       });
       await signInWithPopup(auth, provider);
     },
     logout: async () => {
       await signOut(auth);
     },
+    clearAuthNotice: () => set({ authNotice: null }),
   };
 });

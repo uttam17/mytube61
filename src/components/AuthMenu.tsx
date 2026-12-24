@@ -4,6 +4,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { LogIn, LogOut, User as UserIcon, ChevronDown } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { SafeImage } from '@/components/SafeImage';
 
 export function AuthMenu() {
   const { user, loading, login, logout } = useAuthStore();
@@ -25,7 +26,11 @@ export function AuthMenu() {
   if (!user) {
     return (
       <button 
-        onClick={() => login()}
+        onClick={() => {
+          login().catch((error) => {
+            console.error('Google sign-in failed:', error);
+          });
+        }}
         className="flex items-center gap-2 bg-primary text-black px-4 py-1.5 rounded-full font-bold text-xs hover:bg-primary-hover transition-all shadow-[0_0_15px_rgba(255,90,0,0.2)]"
       >
         <LogIn size={14} />
@@ -41,7 +46,9 @@ export function AuthMenu() {
         className="flex items-center gap-2 bg-surface hover:bg-surface-light p-1 pr-3 rounded-full border border-surface-light transition-all group"
       >
         {user.photoURL ? (
-          <img src={user.photoURL} alt="Profile" className="w-7 h-7 rounded-full border border-primary/50" />
+          <div className="relative w-7 h-7 rounded-full overflow-hidden border border-primary/50">
+            <SafeImage src={user.photoURL} alt="Profile" className="object-cover" sizes="28px" />
+          </div>
         ) : (
           <div className="w-7 h-7 rounded-full bg-surface-dark flex items-center justify-center border border-primary/50">
             <UserIcon size={14} className="text-primary" />
