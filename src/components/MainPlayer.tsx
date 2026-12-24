@@ -5,6 +5,7 @@ import YouTube from 'react-youtube';
 import type { YouTubeEvent, YouTubePlayer } from 'react-youtube';
 import { usePowerHourStore } from '@/store/usePowerHourStore';
 import { extractYouTubeVideoId } from '@/lib/utils';
+import { logAnalyticsEvent } from '@/lib/analytics';
 
 export function MainPlayer() {
   const {
@@ -85,8 +86,13 @@ export function MainPlayer() {
                   setShowDrinkScreen(false);
                 }, 1000);
                 setCurrentPlaybackSlot(currentPlaybackSlotIndex + 1);
+                void logAnalyticsEvent('power_hour_clip_advance', {
+                  from_slot: currentPlaybackSlotIndex + 1,
+                  to_slot: currentPlaybackSlotIndex + 2,
+                });
               } else {
                 setPlayingPowerHour(false);
+                void logAnalyticsEvent('power_hour_complete', { clips: 61 });
               }
             }
           }

@@ -38,6 +38,8 @@ export function normalizeClip(raw: unknown, fallbackSlot: number): Clip {
     end,
     thumbnail: typeof clip.thumbnail === 'string' ? clip.thumbnail : undefined,
     videoId: typeof clip.videoId === 'string' ? clip.videoId : undefined,
+    title: typeof clip.title === 'string' && clip.title.trim() ? clip.title.trim() : undefined,
+    channel: typeof clip.channel === 'string' && clip.channel.trim() ? clip.channel.trim() : undefined,
   };
 }
 

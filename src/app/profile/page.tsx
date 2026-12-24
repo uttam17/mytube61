@@ -375,12 +375,18 @@ function ProfileContent() {
                         <div className="text-[8px] font-mono text-primary uppercase">{ph.clips.length} CLIPS // PUBLIC</div>
                       </div>
                     </div>
-                    <div className="p-4 bg-surface flex justify-between items-center">
+                    <div className="p-4 bg-surface flex justify-between items-center gap-3">
                       <Link
-                        href={`/editor?id=${ph.id}`}
+                        href={`/editor?id=${ph.id}&play=1`}
                         className="text-[10px] font-mono font-bold tracking-widest text-text-muted hover:text-primary transition-colors flex items-center gap-2"
                       >
-                        VIEW SESSION <Play size={10} fill="currentColor" />
+                        PLAY <Play size={10} fill="currentColor" />
+                      </Link>
+                      <Link
+                        href={`/hour?id=${ph.id}`}
+                        className="text-[10px] font-mono font-bold tracking-widest text-text-muted hover:text-primary transition-colors"
+                      >
+                        TRACKLIST
                       </Link>
                     </div>
                   </div>
