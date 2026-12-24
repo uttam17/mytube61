@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export function SiteFooter() {
   return (
-    <footer className="py-8 border-t border-surface-light bg-surface-dark px-6 md:px-10 flex flex-col md:flex-row justify-between items-center gap-4">
+    <footer className="py-8 pb-[max(2rem,env(safe-area-inset-bottom))] border-t border-surface-light bg-surface-dark px-4 md:px-10 flex flex-col md:flex-row justify-between items-center gap-4">
       <div className="text-[10px] font-mono text-text-muted tracking-wide">
         © 2026 MYTUBE61 · 21+ OR LOCAL LEGAL DRINKING AGE
       </div>

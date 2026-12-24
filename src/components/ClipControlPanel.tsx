@@ -102,8 +102,8 @@ export function ClipControlPanel() {
   };
 
   return (
-    <div className="bg-surface-dark border-t border-b border-surface-light p-3 md:p-4 flex flex-col md:flex-row gap-4 md:gap-6 items-center justify-between font-mono text-sm">
-      <div className="flex-1 flex flex-col gap-2 w-full">
+    <div className="bg-surface-dark border-t border-b border-surface-light p-2 md:p-4 flex flex-col md:flex-row gap-3 md:gap-6 items-center justify-between font-mono text-sm">
+      <div className={`flex-1 flex-col gap-2 w-full ${canEdit ? 'flex' : 'hidden md:flex'}`}>
         <div className="text-text-muted text-[10px] md:text-xs tracking-widest uppercase">POWERHOUR // SLOT {activeSlotIndex + 1}</div>
         <div className="flex bg-surface border border-surface-light rounded overflow-hidden shadow-inner">
           <input
