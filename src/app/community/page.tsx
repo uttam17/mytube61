@@ -96,7 +96,17 @@ export default function CommunityPage() {
                   <div className="w-16 h-16 rounded-xl overflow-hidden border border-surface-light shadow-lg">
                     {user.photoURL ? (
                       <div className="relative w-full h-full">
-                        <SafeImage src={user.photoURL} alt={user.displayName} className="object-cover" sizes="64px" />
+                        <SafeImage
+                          src={user.photoURL}
+                          alt={user.displayName}
+                          className="object-cover"
+                          sizes="64px"
+                          fallback={
+                            <div className="w-full h-full flex items-center justify-center bg-surface-dark text-text-muted">
+                              <User size={32} strokeWidth={1} />
+                            </div>
+                          }
+                        />
                       </div>
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-surface-dark text-text-muted">
