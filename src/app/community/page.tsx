@@ -64,6 +64,10 @@ export default function CommunityPage() {
           <AuthMenu />
         </div>
       </header>
+      <nav className="lg:hidden flex items-center justify-center gap-6 px-4 py-2 bg-surface-dark border-b border-surface-light text-[10px] font-mono tracking-widest uppercase text-text-muted">
+        <Link href="/" className="hover:text-primary">Library</Link>
+        <Link href="/community" className="text-primary">Community</Link>
+      </nav>
 
       <main className="max-w-7xl mx-auto w-full p-4 md:p-12 pb-[max(2rem,env(safe-area-inset-bottom))]">
         <div className="mb-10 md:mb-16">

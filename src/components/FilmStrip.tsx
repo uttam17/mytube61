@@ -38,7 +38,7 @@ export function FilmStrip() {
   }, [activeSlotIndex, isPlayingPowerHour, currentPlaybackSlotIndex]);
 
   return (
-    <div className="bg-surface-dark border-t-2 md:border-t-4 border-surface-light p-2 md:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] h-36 md:h-48 flex flex-col gap-1 md:gap-2 font-mono shrink-0">
+    <div className="bg-surface-dark border-t-2 md:border-t-4 border-surface-light p-2 md:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] min-h-36 md:min-h-48 flex flex-col gap-1 md:gap-2 font-mono shrink-0">
       <div className="text-[10px] md:text-xs text-text-muted flex justify-between tracking-widest px-1">
         <span>SEQ. {canEdit ? <span className="hidden sm:inline">(DRAG TO REORDER)</span> : <span className="hidden sm:inline">(TAP TO JUMP)</span>}</span>
         <span>61 CLIPS / 61 MINS</span>
@@ -74,7 +74,7 @@ export function FilmStrip() {
                     }
                   }}
                   className={`
-                    relative h-20 w-32 md:h-24 md:w-40 rounded border-2 transition-all overflow-hidden group
+                    relative h-20 w-32 md:h-24 md:w-40 rounded border-2 transition-all overflow-hidden group box-border
                     ${isActive ? 'border-primary shadow-[0_0_10px_rgba(255,90,0,0.5)] scale-105 z-10' : ''}
                     ${isPlaying ? 'border-tertiary shadow-[0_0_15px_rgba(57,255,20,0.5)] scale-110 z-20' : ''}
                     ${!isActive && !isPlaying ? 'border-surface-light hover:border-text-muted opacity-70 hover:opacity-100' : ''}

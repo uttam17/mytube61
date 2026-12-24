@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { usePowerHourStore } from '@/store/usePowerHourStore';
 import { logAnalyticsEvent } from '@/lib/analytics';
+import { fetchYoutubeMeta } from '@/lib/youtubeMeta';
 import {
   LAST_SLOT_INDEX,
   clipVideoId,
@@ -75,7 +76,8 @@ export function MainPlayer() {
   }
 
   const remainingSeconds = Math.max(0, (currentClip?.end || 60) - (currentTime || currentClip?.start || 0));
-  const clipTitle = currentClip?.title || (videoId ? `Clip ${displaySlotIndex + 1}` : 'Empty slot');
+  const [titleById, setTitleById] = useState<Record<string, string>>({});
+  const clipTitle = currentClip?.title || (videoId ? titleById[videoId] : undefined) || (videoId ? `Clip ${displaySlotIndex + 1}` : 'Empty slot');
 
   const showToast = useCallback((message: string) => {
     setStatusToast(message);
@@ -236,6 +238,7 @@ export function MainPlayer() {
   };
 
   const onError = () => {
+    if (Date.now() - (window.lastAdvanceTime || 0) < 900) return;
     if (isPlayingPowerHour) {
       skipUnavailableClip(currentPlaybackSlotIndex);
       return;
@@ -302,12 +305,27 @@ export function MainPlayer() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!videoId || currentClip?.title || titleById[videoId]) return;
+    let cancelled = false;
+    void fetchYoutubeMeta(videoId).then((meta) => {
+      if (!cancelled && meta?.title) {
+        setTitleById((current) => ({ ...current, [videoId]: meta.title }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [videoId, currentClip?.title, titleById]);
+
   const handlePrev = () => {
     const previous = findPlayableSlot(clips, displaySlotIndex - 1, -1);
     if (previous == null) {
-      jumpToSlot(0);
+      showToast('Already at the first clip');
+      jumpToSlot(displaySlotIndex);
       return;
     }
+    window.lastAdvanceTime = Date.now();
     jumpToSlot(previous);
   };
 
@@ -316,13 +334,22 @@ export function MainPlayer() {
       advanceFrom(displaySlotIndex);
       return;
     }
+    window.lastAdvanceTime = Date.now();
     const next = findPlayableSlot(clips, displaySlotIndex + 1, 1);
-    jumpToSlot(next ?? Math.min(LAST_SLOT_INDEX, displaySlotIndex + 1));
+    if (next == null) {
+      showToast('No later clips to skip to');
+      return;
+    }
+    jumpToSlot(next);
   };
 
   const handlePlayPause = () => {
     if (!isPlayingPowerHour) {
-      const startSlot = findPlayableSlot(clips, displaySlotIndex, 1) ?? displaySlotIndex;
+      const startSlot = findPlayableSlot(clips, displaySlotIndex, 1);
+      if (startSlot == null) {
+        showToast('Add a YouTube clip to start the power hour');
+        return;
+      }
       setActiveSlot(startSlot);
       setCurrentPlaybackSlot(startSlot);
       setPlayingPowerHour(true);
@@ -389,17 +416,6 @@ export function MainPlayer() {
         </div>
       )}
 
-      {showAirPlayTip && !isTvMode && (
-        <div className="bg-surface-dark border-b border-surface-light px-3 py-3 text-[11px] font-mono text-text-muted leading-relaxed">
-          <p className="text-text-main uppercase tracking-widest text-[10px] mb-1">AirPlay / TV</p>
-          <p>
-            Embedded YouTube players often cannot show the system AirPlay button. On iPhone, open Control Center,
-            tap Screen Mirroring, and choose your TV. Keep this tab open. TV Mode gives a clean full-screen stage
-            for the TV. If YouTube’s own controls appear, use the AirPlay icon there when it is available.
-          </p>
-        </div>
-      )}
-
       <div
         className={`relative bg-black flex items-center justify-center overflow-hidden ${
           isTvMode ? 'flex-1' : 'w-full aspect-video md:flex-1 md:aspect-auto'
@@ -435,24 +451,14 @@ export function MainPlayer() {
           </div>
         )}
 
-        {isTvMode && (
-          <div className="absolute inset-x-0 top-0 z-20 p-4 md:p-8 pointer-events-none bg-gradient-to-b from-black/80 to-transparent">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <div className="text-[10px] md:text-xs font-mono tracking-[0.3em] text-primary uppercase">TV Mode</div>
-                <div className="text-4xl md:text-7xl font-black italic tracking-tighter text-white leading-none mt-2">
-                  {String(displaySlotIndex + 1).padStart(2, '0')}
-                  <span className="text-text-muted text-2xl md:text-4xl"> / 61</span>
-                </div>
-                <div className="mt-2 text-sm md:text-lg font-bold text-white truncate max-w-[70vw]">{clipTitle}</div>
-              </div>
-              <div className="text-right">
-                <div className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Countdown</div>
-                <div className="text-4xl md:text-6xl font-black italic text-primary leading-none">
-                  {Math.ceil(remainingSeconds)}
-                </div>
-              </div>
-            </div>
+        {showAirPlayTip && (
+          <div className="absolute inset-x-3 top-3 z-30 bg-black/90 border border-surface-light rounded-xl px-3 py-3 text-[11px] font-mono text-text-muted leading-relaxed">
+            <p className="text-text-main uppercase tracking-widest text-[10px] mb-1">AirPlay / TV</p>
+            <p>
+              Embedded YouTube players often cannot show the system AirPlay button. On iPhone, open Control Center,
+              tap Screen Mirroring, and choose your TV. Keep this tab open. TV Mode gives a clean full-screen stage
+              for the TV. If YouTube’s own controls appear, use the AirPlay icon there when it is available.
+            </p>
           </div>
         )}
 
@@ -468,6 +474,25 @@ export function MainPlayer() {
           </div>
         )}
       </div>
+
+      {isTvMode && (
+        <div className="bg-black border-t border-surface-light px-4 py-3 flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-[10px] font-mono tracking-[0.3em] text-primary uppercase">TV Mode</div>
+            <div className="text-4xl md:text-6xl font-black italic tracking-tighter text-white leading-none mt-1">
+              {String(displaySlotIndex + 1).padStart(2, '0')}
+              <span className="text-text-muted text-2xl"> / 61</span>
+            </div>
+            <div className="mt-1 text-sm font-bold text-white truncate">{clipTitle}</div>
+          </div>
+          <div className="text-right shrink-0">
+            <div className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Countdown</div>
+            <div className="text-4xl md:text-6xl font-black italic text-primary leading-none">
+              {Math.ceil(remainingSeconds)}
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className={`bg-surface-dark border-t border-surface-light px-2 py-2 md:px-4 md:py-3 ${isTvMode ? 'pb-[max(0.75rem,env(safe-area-inset-bottom))]' : ''}`}>
         {!isTvMode && (
@@ -493,7 +518,7 @@ export function MainPlayer() {
             aria-label="Previous clip"
           >
             <SkipBack size={18} />
-            <span className="hidden sm:inline">Prev</span>
+            <span>Prev</span>
           </button>
           <button
             type="button"
@@ -510,7 +535,7 @@ export function MainPlayer() {
             className="h-12 min-w-12 md:h-14 md:min-w-16 px-3 rounded-xl bg-surface border border-surface-light text-text-main hover:border-primary hover:text-primary flex items-center justify-center gap-1 font-mono text-[10px] uppercase tracking-widest active:scale-95"
             aria-label="Skip to next clip"
           >
-            <span className="hidden sm:inline">Skip</span>
+            <span>Skip</span>
             <SkipForward size={18} />
           </button>
           {isTvMode && (
@@ -544,11 +569,6 @@ export function MainPlayer() {
           )}
         </div>
 
-        {isTvMode && showAirPlayTip && (
-          <p className="mt-3 text-[11px] font-mono text-text-muted leading-relaxed text-center px-2">
-            On iPhone, use Control Center → Screen Mirroring to send this page to a TV. Embedded YouTube AirPlay is not always available.
-          </p>
-        )}
       </div>
 
       {player && <GlobalPlayerBridge player={player} />}

@@ -220,6 +220,10 @@ export function HourClient() {
           <AuthMenu />
         </div>
       </header>
+      <nav className="md:hidden flex items-center justify-center gap-6 px-4 py-2 bg-surface-dark border-b border-surface-light text-[10px] font-mono tracking-widest uppercase text-text-muted">
+        <Link href="/" className="hover:text-primary">Library</Link>
+        <Link href="/community" className="hover:text-primary">Community</Link>
+      </nav>
 
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 md:px-6 py-8 md:py-10 pb-[max(2rem,env(safe-area-inset-bottom))]">
         {loading ? (

@@ -172,10 +172,10 @@ export function ClipControlPanel() {
       <div className="flex flex-row md:flex-col gap-2 w-full md:w-48 lg:w-52 shrink-0">
         <button
           onClick={togglePlayback}
-          className={`h-12 md:h-16 flex-1 md:w-full rounded-lg font-bold tracking-widest flex items-center justify-center gap-2 transition-all active:scale-95 shadow-[0_0_15px_rgba(0,0,0,0.5)] text-xs md:text-sm ${
+          className={`h-12 md:h-16 flex-1 md:w-full rounded-lg font-bold tracking-widest items-center justify-center gap-2 transition-all active:scale-95 shadow-[0_0_15px_rgba(0,0,0,0.5)] text-xs md:text-sm ${
             isPlayingPowerHour
-              ? 'bg-surface border border-red-500 text-red-500 shadow-[0_0_20px_rgba(255,0,0,0.2)]'
-              : 'bg-primary text-black hover:bg-primary-hover shadow-[0_0_20px_rgba(255,90,0,0.2)]'
+              ? 'flex bg-surface border border-red-500 text-red-500 shadow-[0_0_20px_rgba(255,0,0,0.2)]'
+              : 'hidden md:flex bg-primary text-black hover:bg-primary-hover shadow-[0_0_20px_rgba(255,90,0,0.2)]'
           }`}
         >
           {isPlayingPowerHour ? (

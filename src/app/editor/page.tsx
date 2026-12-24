@@ -606,7 +606,8 @@ function EditorContent() {
       )}
 
       {!isFullscreen && !isTvMode && (
-        <header className="h-14 bg-surface-dark border-b border-surface-light flex items-center px-3 md:px-6 shadow-md z-40 shrink-0 pt-[env(safe-area-inset-top)]">
+        <header className="bg-surface-dark border-b border-surface-light shadow-md z-40 shrink-0 pt-[env(safe-area-inset-top)]">
+          <div className="h-14 flex items-center px-3 md:px-6">
           <div className="flex items-center gap-4">
             <Link href="/" className="text-primary font-black text-xl md:text-2xl tracking-tighter italic cursor-pointer hover:scale-105 transition-transform">
               MyTube<span className="text-white">61</span>
@@ -651,6 +652,7 @@ function EditorContent() {
             <div className="hidden xs:block h-6 w-[1px] bg-surface-light" />
 
             <AuthMenu />
+          </div>
           </div>
         </header>
       )}
