@@ -1,6 +1,7 @@
 'use client';
 
 import { usePowerHourStore } from '@/store/usePowerHourStore';
+import { logAnalyticsEvent } from '@/lib/analytics';
 import { formatTime } from '@/lib/utils';
 import { Play, Square, Scissors, Timer, Trash2, Maximize } from 'lucide-react';
 
@@ -65,6 +66,7 @@ export function ClipControlPanel() {
     } else {
       setCurrentPlaybackSlot(activeSlotIndex);
       setPlayingPowerHour(true);
+      void logAnalyticsEvent('power_hour_play_start', { slot: activeSlotIndex + 1 });
     }
   };
 

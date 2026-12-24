@@ -35,13 +35,14 @@ import {
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
+import { logAnalyticsEvent } from '@/lib/analytics';
 import Link from 'next/link';
 import { Upload, Trash2, Image as ImageIcon, Users, X } from 'lucide-react';
 
 function EditorContent() {
   const router = useRouter();
   const { user } = useAuthStore();
-  const { clips, loadPowerHour, isFullscreen, setCanEdit } = usePowerHourStore();
+  const { clips, loadPowerHour, isFullscreen, setCanEdit, setPlayingPowerHour, setCurrentPlaybackSlot } = usePowerHourStore();
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [powerHourName, setPowerHourName] = useState('');
   const [isPublic, setIsPublic] = useState(false);
@@ -62,7 +63,10 @@ function EditorContent() {
 
   const searchParams = useSearchParams();
   const phId = searchParams.get('id');
+  const shouldAutoPlay = searchParams.get('play') === '1';
   const lastSyncedAtRef = useRef<number>(0);
+  const autoPlayedRef = useRef(false);
+  const openedRef = useRef<string | null>(null);
 
   const isCollaborator = collaborators.includes(user?.uid || '') || collaboratorEmails.includes(user?.email?.toLowerCase() || '');
   const canEdit = !phId || (!!user && ((user.uid === ownerId) || ownerId === 'anonymous' || isCollaborator));
@@ -96,6 +100,10 @@ function EditorContent() {
         setOwnerId(data.userId || null);
         setLoadError(null);
         lastSyncedAtRef.current = serverUpdatedAt;
+        if (openedRef.current !== phId) {
+          openedRef.current = phId;
+          void logAnalyticsEvent('power_hour_open', { hour_id: phId, source: 'editor' });
+        }
       }
     }, () => {
       setLoadError('This Power Hour is private or unavailable.');
@@ -103,6 +111,16 @@ function EditorContent() {
 
     return () => unsubscribe();
   }, [phId, loadPowerHour]);
+
+  useEffect(() => {
+    if (!shouldAutoPlay || !phId || autoPlayedRef.current) return;
+    const hasPlayableClip = clips.some((clip) => clip.url);
+    if (!hasPlayableClip) return;
+    autoPlayedRef.current = true;
+    setCurrentPlaybackSlot(0);
+    setPlayingPowerHour(true);
+    void logAnalyticsEvent('power_hour_play_start', { hour_id: phId, source: 'autoplay' });
+  }, [shouldAutoPlay, phId, clips, setCurrentPlaybackSlot, setPlayingPowerHour]);
 
   useEffect(() => {
     if (!phId || !user || !ownerId) return;
@@ -347,6 +365,7 @@ function EditorContent() {
       }
 
       setIsSaveModalOpen(false);
+      void logAnalyticsEvent('editor_save', { hour_id: phId || 'new', is_public: isPublic });
     } catch (error) {
       console.error('Error saving PowerHour:', error);
       alert('Failed to save. Check your connection or Firestore rules.');

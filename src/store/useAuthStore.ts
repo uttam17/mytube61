@@ -3,6 +3,7 @@ import { User, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut 
 import { auth, db } from '@/lib/firebase';
 import { deleteField, doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { isEmailAllowedToSignIn, SIGN_IN_INVITE_ONLY_MESSAGE } from '@/lib/signInAllowlist';
+import { logAnalyticsEvent } from '@/lib/analytics';
 
 interface AuthState {
   user: User | null;
@@ -98,7 +99,10 @@ export const useAuthStore = create<AuthState>((set) => {
       provider.setCustomParameters({
         prompt: 'select_account',
       });
-      await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider);
+      if (isEmailAllowedToSignIn(result.user.email)) {
+        void logAnalyticsEvent('sign_in_success', { method: 'google' });
+      }
     },
     logout: async () => {
       await signOut(auth);

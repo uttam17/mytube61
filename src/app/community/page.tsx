@@ -7,6 +7,7 @@ import { Users, User, ArrowRight, Globe, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { AuthMenu } from '@/components/AuthMenu';
 import { SafeImage } from '@/components/SafeImage';
+import { SiteFooter } from '@/components/SiteFooter';
 
 interface CommunityUser {
   id: string;
@@ -41,7 +42,7 @@ export default function CommunityPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background text-text-main font-sans selection:bg-primary selection:text-black">
+    <div className="min-h-screen bg-background text-text-main font-sans selection:bg-primary selection:text-black flex flex-col">
       {/* Header */}
       <header className="h-20 bg-surface-dark border-b border-surface-light flex items-center px-6 md:px-10 shadow-2xl z-40 sticky top-0">
         <div className="flex items-center gap-6">
@@ -150,6 +151,7 @@ export default function CommunityPage() {
           </div>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

@@ -16,8 +16,8 @@ export function SafeImage({ src, alt, className, priority = false, sizes = '100v
       fill
       unoptimized
       sizes={sizes}
-      priority={priority}
       loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : 'auto'}
       className={className}
     />
   );

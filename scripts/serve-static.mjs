@@ -16,6 +16,7 @@ const types = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
 };
 
 function mapPath(urlPath) {
@@ -23,6 +24,12 @@ function mapPath(urlPath) {
   if (clean === '/editor' || clean === '/editor/') return '/editor.html';
   if (clean === '/community' || clean === '/community/') return '/community.html';
   if (clean === '/profile' || clean === '/profile/') return '/profile.html';
+  if (clean === '/hour' || clean === '/hour/') return '/hour.html';
+  if (clean === '/terms' || clean === '/terms/') return '/terms.html';
+  if (clean === '/privacy' || clean === '/privacy/') return '/privacy.html';
+  if (clean === '/responsible-drinking' || clean === '/responsible-drinking/') return '/responsible-drinking.html';
+  if (clean === '/robots.txt') return '/robots.txt';
+  if (clean === '/sitemap.xml') return '/sitemap.xml';
   if (clean === '/' || clean === '') return '/index.html';
   return clean;
 }

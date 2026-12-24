@@ -29,6 +29,22 @@
         "destination": "/community.html"
       },
       {
+        "source": "/hour",
+        "destination": "/hour.html"
+      },
+      {
+        "source": "/terms",
+        "destination": "/terms.html"
+      },
+      {
+        "source": "/privacy",
+        "destination": "/privacy.html"
+      },
+      {
+        "source": "/responsible-drinking",
+        "destination": "/responsible-drinking.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
