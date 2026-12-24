@@ -10,6 +10,20 @@ export const metadata: Metadata = {
     title: 'Power Hour Tracklist · MyTube61',
     description: 'View a public MyTube61 power hour tracklist, share it, or play it as a guest.',
     url: '/hour',
+    images: [
+      {
+        url: '/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'MyTube61 · 60-Second YouTube Power Hours',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Power Hour Tracklist · MyTube61',
+    description: 'View a public MyTube61 power hour tracklist, share it, or play it as a guest.',
+    images: ['/og-image.png'],
   },
 };
 

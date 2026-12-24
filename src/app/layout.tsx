@@ -35,11 +35,20 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     title: `${SITE_NAME} · YouTube Power Hours`,
     description: SITE_DESCRIPTION,
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "MyTube61 · 60-Second YouTube Power Hours",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: `${SITE_NAME} · YouTube Power Hours`,
     description: SITE_DESCRIPTION,
+    images: ["/og-image.png"],
   },
 };
 

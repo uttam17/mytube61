@@ -82,6 +82,8 @@ function slimClips(raw: unknown): Clip[] {
       end: typeof record.end === 'number' ? record.end : 60,
       thumbnail: typeof record.thumbnail === 'string' ? record.thumbnail : undefined,
       videoId: typeof record.videoId === 'string' ? record.videoId : undefined,
+      title: typeof record.title === 'string' ? record.title : undefined,
+      channel: typeof record.channel === 'string' ? record.channel : undefined,
     };
   });
 }

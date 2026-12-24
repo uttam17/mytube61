@@ -9,6 +9,8 @@ export interface Clip {
   end: number;
   thumbnail?: string;
   videoId?: string;
+  title?: string;
+  channel?: string;
 }
 
 interface PowerHourState {
@@ -91,6 +93,10 @@ export const usePowerHourStore = create<PowerHourState>((set) => ({
       url: '',
       start: 0,
       end: 60,
+      title: undefined,
+      channel: undefined,
+      thumbnail: undefined,
+      videoId: undefined,
     };
     return { clips: newClips, lastLocalEditAt: Date.now() };
   }),

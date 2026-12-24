@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
-import { Play, Share2 } from 'lucide-react';
+import { Copy, Play, Share2 } from 'lucide-react';
 import { AuthMenu } from '@/components/AuthMenu';
 import { SafeImage } from '@/components/SafeImage';
 import { SiteFooter } from '@/components/SiteFooter';
@@ -14,6 +14,12 @@ import { normalizeClips } from '@/lib/clips';
 import { extractYouTubeVideoId, formatTime } from '@/lib/utils';
 import { logAnalyticsEvent } from '@/lib/analytics';
 import { serializeJsonLd } from '@/lib/site';
+import {
+  clipDisplayTitle,
+  fetchYoutubeMetaMap,
+  youtubeIdFromClip,
+  type YoutubeMeta,
+} from '@/lib/youtubeMeta';
 import type { Clip } from '@/store/usePowerHourStore';
 
 interface PublicHour {
@@ -25,6 +31,31 @@ interface PublicHour {
   isPublic: boolean;
 }
 
+function shareUrlForHour(hourId: string): string {
+  return `${window.location.origin}/hour?id=${encodeURIComponent(hourId)}`;
+}
+
+function TrackThumb({ videoId, alt }: { videoId: string | null; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!videoId || failed) {
+    return <div className="w-14 h-9 rounded bg-surface-dark border border-surface-light shrink-0" />;
+  }
+
+  return (
+    // Small YouTube poster; next/image fill is unnecessary at this size.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`}
+      alt={alt}
+      width={56}
+      height={36}
+      loading="lazy"
+      className="w-14 h-9 object-cover rounded shrink-0 bg-black"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export function HourClient() {
   const searchParams = useSearchParams();
   const hourId = searchParams.get('id');
@@ -32,6 +63,7 @@ export function HourClient() {
   const [loading, setLoading] = useState(Boolean(hourId));
   const [error, setError] = useState<string | null>(hourId ? null : 'Choose a public power hour from the catalog.');
   const [copied, setCopied] = useState(false);
+  const [metaById, setMetaById] = useState<Record<string, YoutubeMeta | null>>({});
 
   useEffect(() => {
     if (!hourId) return;
@@ -39,7 +71,6 @@ export function HourClient() {
     let cancelled = false;
 
     const loadHour = async () => {
-      setLoading(true);
       try {
         const snap = await getDoc(doc(db, 'powerhours', hourId));
         if (cancelled) return;
@@ -64,6 +95,7 @@ export function HourClient() {
         };
         setHour(nextHour);
         setError(null);
+        document.title = `${nextHour.name} · MyTube61`;
         void logAnalyticsEvent('power_hour_open', { hour_id: nextHour.id, source: 'hour_page' });
       } catch (loadError) {
         console.error('Failed to load power hour:', loadError);
@@ -82,8 +114,40 @@ export function HourClient() {
     };
   }, [hourId]);
 
+  useEffect(() => {
+    if (!hour) return;
+    const missingIds = hour.clips
+      .filter((clip) => !clip.title)
+      .map((clip) => youtubeIdFromClip(clip.url, clip.videoId))
+      .filter((id): id is string => Boolean(id));
+    if (missingIds.length === 0) return;
+
+    let cancelled = false;
+    void fetchYoutubeMetaMap(missingIds).then((results) => {
+      if (!cancelled) setMetaById(results);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hour]);
+
   const coverUrl = hour ? getCatalogImageUrl(hour.thumbnailUrl, hour.clips) : null;
   const playHref = hourId ? `/editor?id=${hourId}&play=1` : '/';
+  const visibleShareUrl = hourId && typeof window !== 'undefined' ? shareUrlForHour(hourId) : '';
+
+  const resolvedClips = useMemo(() => {
+    if (!hour) return [];
+    return hour.clips.map((clip) => {
+      const videoId = youtubeIdFromClip(clip.url, clip.videoId);
+      const meta = videoId ? metaById[videoId] : null;
+      return {
+        ...clip,
+        videoId: videoId || clip.videoId,
+        title: clip.title || meta?.title,
+        channel: clip.channel || meta?.channel,
+      };
+    });
+  }, [hour, metaById]);
 
   const jsonLd = useMemo(() => {
     if (!hour) return null;
@@ -91,34 +155,47 @@ export function HourClient() {
       '@context': 'https://schema.org',
       '@type': 'MusicPlaylist',
       name: hour.name,
-      numTracks: hour.clips.length,
+      numTracks: resolvedClips.length,
       creator: {
         '@type': 'Person',
         name: hour.userDisplayName,
       },
       image: coverUrl || undefined,
-      track: hour.clips.map((clip) => ({
+      track: resolvedClips.map((clip) => ({
         '@type': 'MusicRecording',
-        name: clip.videoId || extractYouTubeVideoId(clip.url) || `Slot ${clip.slot}`,
+        name: clipDisplayTitle(clip.slot, clip.title),
         url: clip.url,
         position: clip.slot,
       })),
     };
-  }, [coverUrl, hour]);
+  }, [coverUrl, hour, resolvedClips]);
+
+  const copyShareUrl = async () => {
+    if (!hourId) return;
+    const url = shareUrlForHour(hourId);
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+    void logAnalyticsEvent('power_hour_share', { hour_id: hourId, source: 'hour_page_copy' });
+  };
 
   const handleShare = async () => {
-    if (!hourId) return;
-    const url = `${window.location.origin}/hour?id=${hourId}`;
+    if (!hourId || !hour) return;
+    const url = shareUrlForHour(hourId);
     try {
       if (navigator.share) {
-        await navigator.share({ title: hour?.name || 'MyTube61 Power Hour', url });
+        await navigator.share({
+          title: `${hour.name} · MyTube61`,
+          text: `Play "${hour.name}" (${hour.clips.length} clips) on MyTube61`,
+          url,
+        });
       } else {
-        await navigator.clipboard.writeText(url);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+        await copyShareUrl();
+        return;
       }
       void logAnalyticsEvent('power_hour_share', { hour_id: hourId, source: 'hour_page' });
     } catch (shareError) {
+      if (shareError instanceof DOMException && shareError.name === 'AbortError') return;
       console.error('Share failed:', shareError);
     }
   };
@@ -184,34 +261,55 @@ export function HourClient() {
                     className="inline-flex items-center gap-2 border border-surface-light px-6 py-3 rounded-full font-black text-xs uppercase tracking-widest hover:border-primary hover:text-primary"
                   >
                     <Share2 size={14} />
-                    {copied ? 'Link copied' : 'Share'}
+                    Share
+                  </button>
+                  <button
+                    onClick={() => void copyShareUrl()}
+                    className="inline-flex items-center gap-2 border border-surface-light px-6 py-3 rounded-full font-black text-xs uppercase tracking-widest hover:border-primary hover:text-primary"
+                  >
+                    <Copy size={14} />
+                    {copied ? 'Copied' : 'Copy Link'}
                   </button>
                 </div>
+                {visibleShareUrl && (
+                  <button
+                    onClick={() => void copyShareUrl()}
+                    className="mt-4 w-full md:max-w-xl text-left bg-surface border border-surface-light rounded-xl px-4 py-3 font-mono text-[11px] text-text-muted hover:border-primary hover:text-text-main truncate"
+                    title="Copy share URL"
+                  >
+                    {visibleShareUrl}
+                  </button>
+                )}
               </div>
             </div>
 
             <ol className="divide-y divide-surface-light border border-surface-light rounded-2xl overflow-hidden">
-              {hour.clips.map((clip) => {
+              {resolvedClips.map((clip) => {
                 const videoId = clip.videoId || extractYouTubeVideoId(clip.url);
                 const watchUrl = videoId
                   ? `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(clip.start)}s`
                   : clip.url;
+                const title = clipDisplayTitle(clip.slot, clip.title);
                 return (
-                  <li key={clip.id} className="flex items-center gap-4 px-4 py-3 bg-surface/40">
-                    <span className="w-10 text-[10px] font-mono text-primary">{String(clip.slot).padStart(2, '0')}</span>
+                  <li key={clip.id} className="flex items-start gap-3 md:items-center md:gap-4 px-3 md:px-4 py-3 bg-surface/40">
+                    <span className="w-7 pt-1 md:pt-0 text-[10px] font-mono text-primary shrink-0">{String(clip.slot).padStart(2, '0')}</span>
+                    <TrackThumb videoId={videoId} alt={title} />
                     <div className="flex-1 min-w-0">
-                      <div className="font-bold truncate">{videoId || 'YouTube clip'}</div>
-                      <div className="text-[10px] font-mono text-text-muted uppercase tracking-widest">
-                        {formatTime(clip.start)} – {formatTime(clip.end)}
+                      <div className="font-bold leading-snug line-clamp-2 md:truncate">{title}</div>
+                      <div className="text-[10px] font-mono text-text-muted tracking-wide">
+                        {clip.channel ? <span>{clip.channel} · </span> : null}
+                        <span className="whitespace-nowrap">{formatTime(clip.start)} – {formatTime(clip.end)}</span>
+                        {!clip.title && videoId ? <span className="ml-1">{videoId}</span> : null}
                       </div>
                     </div>
                     <a
                       href={watchUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[10px] font-mono uppercase tracking-widest text-text-muted hover:text-primary"
+                      className="pt-1 md:pt-0 text-[10px] font-mono uppercase tracking-widest text-text-muted hover:text-primary shrink-0"
                     >
-                      YouTube
+                      <span className="md:hidden">YT</span>
+                      <span className="hidden md:inline">YouTube</span>
                     </a>
                   </li>
                 );

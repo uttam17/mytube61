@@ -1,8 +1,10 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { usePowerHourStore } from '@/store/usePowerHourStore';
 import { logAnalyticsEvent } from '@/lib/analytics';
-import { formatTime } from '@/lib/utils';
+import { extractYouTubeVideoId, formatTime } from '@/lib/utils';
+import { fetchYoutubeMeta } from '@/lib/youtubeMeta';
 import { Play, Square, Scissors, Timer, Trash2, Maximize } from 'lucide-react';
 
 export function ClipControlPanel() {
@@ -19,6 +21,7 @@ export function ClipControlPanel() {
   } = usePowerHourStore();
 
   const currentClip = clips[activeSlotIndex];
+  const metaRequestRef = useRef(0);
 
   const getPlayer = () => window.__powerHourPlayer;
 
@@ -57,8 +60,36 @@ export function ClipControlPanel() {
 
   const handleUrlChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!canEdit) return;
-    updateClip(activeSlotIndex, { url: e.target.value, start: 0, end: 60 });
+    updateClip(activeSlotIndex, {
+      url: e.target.value,
+      start: 0,
+      end: 60,
+      title: undefined,
+      channel: undefined,
+    });
   };
+
+  useEffect(() => {
+    if (!canEdit) return;
+    const videoId = extractYouTubeVideoId(currentClip.url);
+    if (!videoId || currentClip.title) return;
+
+    const requestId = ++metaRequestRef.current;
+    const timeout = window.setTimeout(() => {
+      void fetchYoutubeMeta(videoId).then((meta) => {
+        if (!meta || requestId !== metaRequestRef.current) return;
+        const latest = usePowerHourStore.getState().clips[activeSlotIndex];
+        if (extractYouTubeVideoId(latest?.url) !== videoId) return;
+        updateClip(activeSlotIndex, {
+          title: meta.title,
+          channel: meta.channel || undefined,
+          videoId,
+        });
+      });
+    }, 350);
+
+    return () => window.clearTimeout(timeout);
+  }, [activeSlotIndex, canEdit, currentClip.title, currentClip.url, updateClip]);
 
   const togglePlayback = () => {
     if (isPlayingPowerHour) {

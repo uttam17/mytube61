@@ -9,6 +9,7 @@ export const metadata: Metadata = {
     title: `${SITE_NAME} · YouTube Power Hours`,
     description: SITE_DESCRIPTION,
     url: '/',
+    images: ['/og-image.png'],
   },
 };
 
