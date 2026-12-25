@@ -44,19 +44,19 @@ export default function CommunityPage() {
   return (
     <div className="min-h-screen bg-background text-text-main font-sans selection:bg-primary selection:text-black flex flex-col">
       {/* Header */}
-      <header className="h-20 bg-surface-dark border-b border-surface-light flex items-center px-6 md:px-10 shadow-2xl z-40 sticky top-0">
-        <div className="flex items-center gap-6">
+      <header className="min-h-16 md:h-20 bg-surface-dark border-b border-surface-light flex items-center px-4 md:px-10 shadow-2xl z-40 sticky top-0 pt-[env(safe-area-inset-top)]">
+        <div className="flex items-center gap-3 md:gap-6 min-w-0">
           <Link href="/" className="text-primary font-black text-2xl tracking-tighter italic hover:scale-105 transition-transform">
             MyTube<span className="text-white">61</span>
           </Link>
-          <div className="h-8 w-[1px] bg-surface-light" />
-          <div className="flex items-center gap-2 text-primary">
+          <div className="hidden sm:block h-8 w-[1px] bg-surface-light" />
+          <div className="hidden sm:flex items-center gap-2 text-primary">
             <Users size={18} />
             <span className="text-[10px] font-mono tracking-widest uppercase">COMMUNITY GRID</span>
           </div>
         </div>
 
-        <div className="ml-auto flex items-center gap-8">
+        <div className="ml-auto flex items-center gap-3 md:gap-8 shrink-0">
           <nav className="hidden lg:flex items-center gap-8 text-[11px] font-mono tracking-widest text-text-muted uppercase">
             <Link href="/" className="hover:text-primary transition-colors">LIBRARY</Link>
             <Link href="/community" className="text-primary border-b border-primary pb-1">COMMUNITY</Link>
@@ -64,10 +64,14 @@ export default function CommunityPage() {
           <AuthMenu />
         </div>
       </header>
+      <nav className="lg:hidden flex items-center justify-center gap-6 px-4 py-1 bg-surface-dark border-b border-surface-light text-[10px] font-mono tracking-widest uppercase text-text-muted">
+        <Link href="/" className="min-h-11 px-3 inline-flex items-center hover:text-primary">Library</Link>
+        <Link href="/community" className="min-h-11 px-3 inline-flex items-center text-primary">Community</Link>
+      </nav>
 
-      <main className="max-w-7xl mx-auto p-6 md:p-12">
-        <div className="mb-16">
-          <h1 className="text-5xl md:text-8xl font-black italic tracking-tighter mb-6 leading-none">
+      <main className="max-w-7xl mx-auto w-full p-4 md:p-12 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <div className="mb-10 md:mb-16">
+          <h1 className="text-4xl md:text-8xl font-black italic tracking-tighter mb-6 leading-none">
             THE <span className="text-primary underline decoration-primary/20">VETERANS.</span>
           </h1>
           <p className="text-text-muted font-mono text-sm max-w-2xl leading-relaxed uppercase tracking-tight">
@@ -92,7 +96,17 @@ export default function CommunityPage() {
                   <div className="w-16 h-16 rounded-xl overflow-hidden border border-surface-light shadow-lg">
                     {user.photoURL ? (
                       <div className="relative w-full h-full">
-                        <SafeImage src={user.photoURL} alt={user.displayName} className="object-cover" sizes="64px" />
+                        <SafeImage
+                          src={user.photoURL}
+                          alt={user.displayName}
+                          className="object-cover"
+                          sizes="64px"
+                          fallback={
+                            <div className="w-full h-full flex items-center justify-center bg-surface-dark text-text-muted">
+                              <User size={32} strokeWidth={1} />
+                            </div>
+                          }
+                        />
                       </div>
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-surface-dark text-text-muted">
@@ -133,8 +147,8 @@ export default function CommunityPage() {
         )}
 
         {/* Community Stats Footer */}
-        <div className="mt-24 p-8 bg-surface-dark/50 border border-surface-light rounded-3xl flex flex-col md:row items-center justify-between gap-8">
-          <div className="flex gap-12">
+        <div className="mt-16 md:mt-24 p-5 md:p-8 bg-surface-dark/50 border border-surface-light rounded-3xl flex flex-col md:flex-row items-center justify-between gap-8">
+          <div className="flex gap-8 md:gap-12">
             <div className="text-center md:text-left">
               <div className="text-4xl font-black italic text-primary leading-none">{users.length}</div>
               <div className="text-[10px] font-mono text-text-muted uppercase tracking-widest mt-2">PUBLIC CREATORS</div>
@@ -144,7 +158,7 @@ export default function CommunityPage() {
               <div className="text-[10px] font-mono text-text-muted uppercase tracking-widest mt-2">CLIPS PER CHALLENGE</div>
             </div>
           </div>
-          <div className="text-right">
+          <div className="text-center md:text-right">
             <p className="text-[10px] font-mono text-text-muted uppercase tracking-tight max-w-xs leading-relaxed italic">
               The community grid only shows creators who have enabled &quot;Public Profile&quot; in their settings.
             </p>

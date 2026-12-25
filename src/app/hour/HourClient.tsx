@@ -208,7 +208,7 @@ export function HourClient() {
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
       )}
-      <header className="h-20 bg-surface-dark border-b border-surface-light flex items-center px-6 md:px-10 sticky top-0 z-40">
+      <header className="min-h-16 md:h-20 bg-surface-dark border-b border-surface-light flex items-center px-4 md:px-10 sticky top-0 z-40 pt-[env(safe-area-inset-top)]">
         <Link href="/" className="text-primary font-black text-2xl tracking-tighter italic">
           MyTube<span className="text-white">61</span>
         </Link>
@@ -220,8 +220,12 @@ export function HourClient() {
           <AuthMenu />
         </div>
       </header>
+      <nav className="md:hidden flex items-center justify-center gap-6 px-4 py-1 bg-surface-dark border-b border-surface-light text-[10px] font-mono tracking-widest uppercase text-text-muted">
+        <Link href="/" className="min-h-11 px-3 inline-flex items-center hover:text-primary">Library</Link>
+        <Link href="/community" className="min-h-11 px-3 inline-flex items-center hover:text-primary">Community</Link>
+      </nav>
 
-      <main className="flex-1 max-w-5xl mx-auto w-full px-6 py-10">
+      <main className="flex-1 max-w-5xl mx-auto w-full min-w-0 px-4 md:px-6 py-8 md:py-10 pb-[max(2rem,env(safe-area-inset-bottom))]">
         {loading ? (
           <div className="py-24 text-center text-[10px] font-mono uppercase tracking-[0.3em] text-text-muted">
             Loading tracklist...
@@ -234,38 +238,38 @@ export function HourClient() {
           </div>
         ) : (
           <>
-            <div className="grid md:grid-cols-[280px_1fr] gap-8 mb-10">
-              <div className="relative aspect-video md:aspect-square rounded-2xl overflow-hidden border border-surface-light bg-black">
+            <div className="grid md:grid-cols-[280px_1fr] gap-8 mb-10 min-w-0">
+              <div className="relative aspect-video md:aspect-square rounded-2xl overflow-hidden border border-surface-light bg-black min-w-0">
                 {coverUrl ? (
                   <SafeImage src={coverUrl} alt={hour.name} priority sizes="280px" className="object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-text-muted font-mono text-xs">NO COVER</div>
                 )}
               </div>
-              <div className="flex flex-col justify-center">
+              <div className="flex flex-col justify-center min-w-0 max-w-full">
                 <p className="text-[10px] font-mono text-primary uppercase tracking-[0.3em] mb-3">Public power hour</p>
-                <h1 className="text-4xl md:text-6xl font-black italic tracking-tighter leading-none mb-4">{hour.name}</h1>
+                <h1 className="text-3xl md:text-6xl font-black italic tracking-tighter leading-none mb-4 break-words">{hour.name}</h1>
                 <p className="text-text-muted font-mono text-sm uppercase tracking-widest mb-8">
                   Created by {hour.userDisplayName} · {hour.clips.length} clips
                 </p>
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2 md:gap-3 min-w-0 max-w-full" data-testid="hour-share-actions">
                   <Link
                     href={playHref}
-                    className="inline-flex items-center gap-2 bg-primary text-black px-6 py-3 rounded-full font-black text-xs uppercase tracking-widest hover:bg-primary-hover"
+                    className="inline-flex max-w-full items-center gap-2 bg-primary text-black px-4 sm:px-6 py-3 rounded-full font-black text-xs uppercase tracking-widest hover:bg-primary-hover"
                   >
                     <Play size={14} fill="currentColor" />
                     Play Power Hour
                   </Link>
                   <button
                     onClick={() => void handleShare()}
-                    className="inline-flex items-center gap-2 border border-surface-light px-6 py-3 rounded-full font-black text-xs uppercase tracking-widest hover:border-primary hover:text-primary"
+                    className="inline-flex max-w-full items-center gap-2 border border-surface-light px-4 sm:px-6 py-3 rounded-full font-black text-xs uppercase tracking-widest hover:border-primary hover:text-primary"
                   >
                     <Share2 size={14} />
                     Share
                   </button>
                   <button
                     onClick={() => void copyShareUrl()}
-                    className="inline-flex items-center gap-2 border border-surface-light px-6 py-3 rounded-full font-black text-xs uppercase tracking-widest hover:border-primary hover:text-primary"
+                    className="inline-flex max-w-full items-center gap-2 border border-surface-light px-4 sm:px-6 py-3 rounded-full font-black text-xs uppercase tracking-widest hover:border-primary hover:text-primary"
                   >
                     <Copy size={14} />
                     {copied ? 'Copied' : 'Copy Link'}
@@ -274,10 +278,11 @@ export function HourClient() {
                 {visibleShareUrl && (
                   <button
                     onClick={() => void copyShareUrl()}
-                    className="mt-4 w-full md:max-w-xl text-left bg-surface border border-surface-light rounded-xl px-4 py-3 font-mono text-[11px] text-text-muted hover:border-primary hover:text-text-main truncate"
+                    className="mt-4 w-full min-w-0 max-w-full md:max-w-xl text-left bg-surface border border-surface-light rounded-xl px-4 py-3 font-mono text-[11px] text-text-muted hover:border-primary hover:text-text-main overflow-hidden"
                     title="Copy share URL"
+                    data-testid="hour-share-url"
                   >
-                    {visibleShareUrl}
+                    <span className="block min-w-0 max-w-full truncate break-all">{visibleShareUrl}</span>
                   </button>
                 )}
               </div>

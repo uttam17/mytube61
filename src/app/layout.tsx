@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthNotice } from "@/components/AuthNotice";
@@ -16,6 +16,13 @@ const geistMono = Geist_Mono({
 });
 
 const siteUrl = getSiteUrl();
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#111111",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

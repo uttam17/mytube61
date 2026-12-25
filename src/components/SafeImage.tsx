@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import Image from 'next/image';
 
 interface SafeImageProps {
@@ -6,9 +9,16 @@ interface SafeImageProps {
   className?: string;
   priority?: boolean;
   sizes?: string;
+  fallback?: React.ReactNode;
 }
 
-export function SafeImage({ src, alt, className, priority = false, sizes = '100vw' }: SafeImageProps) {
+export function SafeImage({ src, alt, className, priority = false, sizes = '100vw', fallback }: SafeImageProps) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return fallback ?? <div className={`absolute inset-0 bg-surface-dark ${className ?? ''}`} aria-hidden="true" />;
+  }
+
   return (
     <Image
       src={src}
@@ -19,6 +29,7 @@ export function SafeImage({ src, alt, className, priority = false, sizes = '100v
       loading={priority ? 'eager' : 'lazy'}
       fetchPriority={priority ? 'high' : 'auto'}
       className={className}
+      onError={() => setFailed(true)}
     />
   );
 }

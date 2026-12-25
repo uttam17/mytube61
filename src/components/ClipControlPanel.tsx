@@ -5,6 +5,8 @@ import { usePowerHourStore } from '@/store/usePowerHourStore';
 import { logAnalyticsEvent } from '@/lib/analytics';
 import { extractYouTubeVideoId, formatTime } from '@/lib/utils';
 import { fetchYoutubeMeta } from '@/lib/youtubeMeta';
+import { loadAndPlayClip, pausePowerHourPlayer } from '@/lib/playerCommands';
+import { findPlayableSlot } from '@/lib/playback';
 import { Play, Square, Scissors, Timer, Trash2, Maximize } from 'lucide-react';
 
 export function ClipControlPanel() {
@@ -93,17 +95,20 @@ export function ClipControlPanel() {
 
   const togglePlayback = () => {
     if (isPlayingPowerHour) {
+      pausePowerHourPlayer();
       setPlayingPowerHour(false);
     } else {
-      setCurrentPlaybackSlot(activeSlotIndex);
+      const startSlot = findPlayableSlot(clips, activeSlotIndex, 1) ?? activeSlotIndex;
+      loadAndPlayClip(clips[startSlot]);
+      setCurrentPlaybackSlot(startSlot);
       setPlayingPowerHour(true);
-      void logAnalyticsEvent('power_hour_play_start', { slot: activeSlotIndex + 1 });
+      void logAnalyticsEvent('power_hour_play_start', { slot: startSlot + 1 });
     }
   };
 
   return (
-    <div className="bg-surface-dark border-t border-b border-surface-light p-3 md:p-4 flex flex-col md:flex-row gap-4 md:gap-6 items-center justify-between font-mono text-sm">
-      <div className="flex-1 flex flex-col gap-2 w-full">
+    <div className="bg-surface-dark border-t border-b border-surface-light p-2 md:p-4 flex flex-col md:flex-row gap-3 md:gap-6 items-center justify-between font-mono text-sm">
+      <div className={`flex-1 flex-col gap-2 w-full ${canEdit ? 'flex' : 'hidden md:flex'}`}>
         <div className="text-text-muted text-[10px] md:text-xs tracking-widest uppercase">POWERHOUR // SLOT {activeSlotIndex + 1}</div>
         <div className="flex bg-surface border border-surface-light rounded overflow-hidden shadow-inner">
           <input
@@ -172,10 +177,10 @@ export function ClipControlPanel() {
       <div className="flex flex-row md:flex-col gap-2 w-full md:w-48 lg:w-52 shrink-0">
         <button
           onClick={togglePlayback}
-          className={`h-12 md:h-16 flex-1 md:w-full rounded-lg font-bold tracking-widest flex items-center justify-center gap-2 transition-all active:scale-95 shadow-[0_0_15px_rgba(0,0,0,0.5)] text-xs md:text-sm ${
+          className={`h-12 md:h-16 flex-1 md:w-full rounded-lg font-bold tracking-widest items-center justify-center gap-2 transition-all active:scale-95 shadow-[0_0_15px_rgba(0,0,0,0.5)] text-xs md:text-sm ${
             isPlayingPowerHour
-              ? 'bg-surface border border-red-500 text-red-500 shadow-[0_0_20px_rgba(255,0,0,0.2)]'
-              : 'bg-primary text-black hover:bg-primary-hover shadow-[0_0_20px_rgba(255,90,0,0.2)]'
+              ? 'flex bg-surface border border-red-500 text-red-500 shadow-[0_0_20px_rgba(255,0,0,0.2)]'
+              : 'hidden md:flex bg-primary text-black hover:bg-primary-hover shadow-[0_0_20px_rgba(255,90,0,0.2)]'
           }`}
         >
           {isPlayingPowerHour ? (

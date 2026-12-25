@@ -195,10 +195,10 @@ export function Library() {
 
   return (
     <div className="flex flex-col w-full font-sans">
-      <div className="h-14 bg-surface border-b border-surface-light flex items-center justify-between px-6 shrink-0">
-        <div className="flex items-center gap-4">
+      <div className="min-h-14 bg-surface border-b border-surface-light flex items-center justify-between px-3 md:px-6 py-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 md:gap-4 min-w-0">
           <div className="text-primary font-black text-xl italic tracking-tighter">LIBRARY</div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => {
                 if (!user) return;
@@ -206,7 +206,7 @@ export function Library() {
                 setLoading(true);
               }}
               disabled={!user}
-              className={`text-xs font-mono px-3 py-1 rounded border transition-all ${
+              className={`text-[10px] md:text-xs font-mono px-2 md:px-3 py-1 rounded border transition-all ${
                 effectiveMode === 'mine'
                   ? 'bg-surface-dark text-primary border-primary shadow-[0_0_10px_rgba(255,90,0,0.2)]'
                   : !user
@@ -229,7 +229,7 @@ export function Library() {
                 }
                 setCatalogPageSize(PUBLIC_CATALOG_PAGE_SIZE);
               }}
-              className={`text-xs font-mono px-3 py-1 rounded border transition-all ${
+              className={`text-[10px] md:text-xs font-mono px-2 md:px-3 py-1 rounded border transition-all ${
                 effectiveMode === 'public'
                   ? 'bg-surface-dark text-primary border-primary shadow-[0_0_10px_rgba(255,90,0,0.2)]'
                   : 'bg-surface-dark text-text-muted border-surface-light hover:text-text-main'
@@ -241,7 +241,7 @@ export function Library() {
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col p-6 overflow-hidden">
+      <div className="flex-1 flex flex-col p-3 md:p-6 overflow-hidden">
         <div className="bg-surface-dark border border-surface-light rounded-lg p-2 flex items-center gap-3 mb-6 shrink-0 focus-within:border-primary transition-colors">
           <Search size={18} className="text-text-muted ml-2" />
           <input

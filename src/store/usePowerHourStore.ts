@@ -32,6 +32,8 @@ interface PowerHourState {
   setCanEdit: (canEdit: boolean) => void;
   isFullscreen: boolean;
   toggleFullscreen: () => void;
+  isTvMode: boolean;
+  toggleTvMode: () => void;
   lastLocalEditAt: number;
   setLastLocalEditAt: (time: number) => void;
 }
@@ -45,6 +47,7 @@ export const usePowerHourStore = create<PowerHourState>((set) => ({
   currentPlaybackSlotIndex: 0,
   isLibraryOpen: false,
   isFullscreen: false,
+  isTvMode: false,
   lastLocalEditAt: 0,
   canEdit: false,
 
@@ -53,6 +56,8 @@ export const usePowerHourStore = create<PowerHourState>((set) => ({
   setLastLocalEditAt: (time) => set({ lastLocalEditAt: time }),
 
   toggleFullscreen: () => set((state) => ({ isFullscreen: !state.isFullscreen })),
+
+  toggleTvMode: () => set((state) => ({ isTvMode: !state.isTvMode })),
 
   setCanEdit: (canEdit) => set({ canEdit }),
 
@@ -63,7 +68,10 @@ export const usePowerHourStore = create<PowerHourState>((set) => ({
     return { clips: newClips, lastLocalEditAt: Date.now() };
   }),
 
-  setPlayingPowerHour: (isPlaying) => set({ isPlayingPowerHour: isPlaying }),
+  setPlayingPowerHour: (isPlaying) => set((state) => ({
+    isPlayingPowerHour: isPlaying,
+    isTvMode: isPlaying ? state.isTvMode : false,
+  })),
 
   setCurrentPlaybackSlot: (index) => set({ currentPlaybackSlotIndex: index }),
 
