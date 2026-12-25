@@ -3,6 +3,7 @@
 import { Reorder } from 'framer-motion';
 import { usePowerHourStore } from '@/store/usePowerHourStore';
 import { extractYouTubeVideoId } from '@/lib/utils';
+import { cueClip, loadAndPlayClip } from '@/lib/playerCommands';
 import { useRef, useEffect } from 'react';
 import { SafeImage } from '@/components/SafeImage';
 
@@ -71,6 +72,9 @@ export function FilmStrip() {
                     setActiveSlot(index);
                     if (isPlayingPowerHour) {
                       setCurrentPlaybackSlot(index);
+                      loadAndPlayClip(clips[index]);
+                    } else {
+                      cueClip(clips[index]);
                     }
                   }}
                   className={`

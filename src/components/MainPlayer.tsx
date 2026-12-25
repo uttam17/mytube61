@@ -11,6 +11,7 @@ import {
   SkipBack,
   SkipForward,
   Tv,
+  X,
 } from 'lucide-react';
 import { usePowerHourStore } from '@/store/usePowerHourStore';
 import { logAnalyticsEvent } from '@/lib/analytics';
@@ -21,6 +22,7 @@ import {
   findPlayableSlot,
   firstPlayableVideoId,
 } from '@/lib/playback';
+import { loadAndPlayClip, pausePowerHourPlayer, playPowerHourPlayer } from '@/lib/playerCommands';
 import { releaseScreenWakeLock, requestScreenWakeLock } from '@/lib/wakeLock';
 
 const PLAYER_ALLOW = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
@@ -29,7 +31,7 @@ const STABLE_PLAYER_OPTS = {
   height: '100%',
   width: '100%',
   playerVars: {
-    autoplay: 1,
+    autoplay: 0,
     controls: 1,
     modestbranding: 1,
     rel: 0,
@@ -55,16 +57,19 @@ export function MainPlayer() {
   } = usePowerHourStore();
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const airPlayTipRef = useRef<HTMLDivElement>(null);
   const [player, setPlayer] = useState<YouTubePlayer | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
+  const [clock, setClock] = useState({ slot: 0, time: 0 });
   const [showDrinkScreen, setShowDrinkScreen] = useState(false);
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [showAirPlayTip, setShowAirPlayTip] = useState(false);
+  const [needsTapToStart, setNeedsTapToStart] = useState(false);
   const lastSoughtRef = useRef(-1);
   const loadedSlotRef = useRef(-1);
   const skipLockRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wasPlayingPowerHourRef = useRef(false);
 
   const displaySlotIndex = isPlayingPowerHour ? currentPlaybackSlotIndex : activeSlotIndex;
   const currentClip = clips[displaySlotIndex];
@@ -75,7 +80,8 @@ export function MainPlayer() {
     setPersistentVideoId(bootstrapVideoId);
   }
 
-  const remainingSeconds = Math.max(0, (currentClip?.end || 60) - (currentTime || currentClip?.start || 0));
+  const currentTime = clock.slot === displaySlotIndex ? clock.time : (currentClip?.start || 0);
+  const remainingSeconds = Math.max(0, (currentClip?.end || 60) - currentTime);
   const [titleById, setTitleById] = useState<Record<string, string>>({});
   const clipTitle = currentClip?.title || (videoId ? titleById[videoId] : undefined) || (videoId ? `Clip ${displaySlotIndex + 1}` : 'Empty slot');
 
@@ -85,16 +91,55 @@ export function MainPlayer() {
     toastTimerRef.current = setTimeout(() => setStatusToast(null), 2200);
   }, []);
 
-  const jumpToSlot = useCallback((index: number, announceSkip = false) => {
+  const closeAirPlayTip = useCallback(() => {
+    setShowAirPlayTip(false);
+  }, []);
+
+  const playSlotNow = useCallback((index: number) => {
+    const clip = clips[index];
+    loadedSlotRef.current = index;
+    lastSoughtRef.current = index;
+    setClock({ slot: index, time: clip?.start || 0 });
+    loadAndPlayClip(clip);
+  }, [clips]);
+
+  const cueSlotNow = useCallback((index: number) => {
+    const clip = clips[index];
+    loadedSlotRef.current = index;
+    lastSoughtRef.current = index;
+    setClock({ slot: index, time: clip?.start || 0 });
+    const playerInstance = window.__powerHourPlayer;
+    const id = clipVideoId(clip);
+    if (playerInstance && id) {
+      try {
+        playerInstance.cueVideoById({
+          videoId: id,
+          startSeconds: clip?.start || 0,
+        });
+      } catch {
+        // Ignore if the player is not ready.
+      }
+    }
+  }, [clips]);
+
+  const jumpToSlot = useCallback((index: number) => {
     const bounded = Math.min(LAST_SLOT_INDEX, Math.max(0, index));
     setActiveSlot(bounded);
     if (isPlayingPowerHour) {
       setCurrentPlaybackSlot(bounded);
+      playSlotNow(bounded);
+    } else {
+      cueSlotNow(bounded);
     }
-    if (announceSkip) {
-      showToast(`Clip #${displaySlotIndex + 1} unavailable — skipping…`);
-    }
-  }, [displaySlotIndex, isPlayingPowerHour, setActiveSlot, setCurrentPlaybackSlot, showToast]);
+  }, [cueSlotNow, isPlayingPowerHour, playSlotNow, setActiveSlot, setCurrentPlaybackSlot]);
+
+  const stopPowerHour = useCallback(() => {
+    pausePowerHourPlayer();
+    setIsPlaying(false);
+    setNeedsTapToStart(false);
+    void releaseScreenWakeLock();
+    setPlayingPowerHour(false);
+  }, [setPlayingPowerHour]);
 
   const advanceFrom = useCallback((fromIndex: number, options?: { drink?: boolean; unavailable?: boolean }) => {
     if (Date.now() - (window.lastAdvanceTime || 0) < 700) return;
@@ -106,7 +151,7 @@ export function MainPlayer() {
     }
 
     if (nextPlayable == null) {
-      setPlayingPowerHour(false);
+      stopPowerHour();
       void logAnalyticsEvent('power_hour_complete', { clips: 61 });
       return;
     }
@@ -118,11 +163,12 @@ export function MainPlayer() {
 
     setActiveSlot(nextPlayable);
     setCurrentPlaybackSlot(nextPlayable);
+    playSlotNow(nextPlayable);
     void logAnalyticsEvent('power_hour_clip_advance', {
       from_slot: fromIndex + 1,
       to_slot: nextPlayable + 1,
     });
-  }, [clips, setActiveSlot, setCurrentPlaybackSlot, setPlayingPowerHour, showToast]);
+  }, [clips, playSlotNow, setActiveSlot, setCurrentPlaybackSlot, showToast, stopPowerHour]);
 
   const skipUnavailableClip = useCallback((slotIndex: number) => {
     if (!isPlayingPowerHour || skipLockRef.current) return;
@@ -132,6 +178,19 @@ export function MainPlayer() {
       skipLockRef.current = false;
     }, 800);
   }, [advanceFrom, isPlayingPowerHour]);
+
+  const handleToggleTvMode = () => {
+    setShowAirPlayTip(false);
+    if (isTvMode) {
+      if (isFullscreen) {
+        toggleFullscreen();
+      }
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+    toggleTvMode();
+  };
 
   useEffect(() => {
     const element = containerRef.current;
@@ -177,7 +236,7 @@ export function MainPlayer() {
       interval = setInterval(async () => {
         try {
           const time = await player.getCurrentTime();
-          setCurrentTime(time);
+          setClock({ slot: displaySlotIndex, time });
 
           if (isPlayingPowerHour && currentClip?.end && time >= currentClip.end) {
             advanceFrom(currentPlaybackSlotIndex, { drink: true });
@@ -190,7 +249,7 @@ export function MainPlayer() {
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [player, isPlaying, isPlayingPowerHour, currentClip, currentPlaybackSlotIndex, advanceFrom]);
+  }, [player, isPlaying, isPlayingPowerHour, currentClip, currentPlaybackSlotIndex, displaySlotIndex, advanceFrom]);
 
   const configureIframe = useCallback(async (targetPlayer: YouTubePlayer) => {
     try {
@@ -217,12 +276,11 @@ export function MainPlayer() {
 
   const onStateChange = (event: YouTubeEvent) => {
     setIsPlaying(event.data === 1);
+    if (event.data === 1) {
+      setNeedsTapToStart(false);
+    }
 
     if (isPlayingPowerHour) {
-      if (event.data === 5 || event.data === -1) {
-        event.target.playVideo();
-      }
-
       if (event.data === 1) {
         const clip = clips[currentPlaybackSlotIndex];
         if (clip && lastSoughtRef.current !== currentPlaybackSlotIndex) {
@@ -257,17 +315,26 @@ export function MainPlayer() {
     }
 
     const slotChanged = loadedSlotRef.current !== displaySlotIndex;
+    const stoppedPowerHour = wasPlayingPowerHourRef.current && !isPlayingPowerHour;
+    wasPlayingPowerHourRef.current = isPlayingPowerHour;
 
     try {
+      if (stoppedPowerHour) {
+        player.pauseVideo();
+        void releaseScreenWakeLock();
+      }
+
+      if (!slotChanged && loadedSlotRef.current !== -1) {
+        return;
+      }
+
       if (isPlayingPowerHour) {
-        if (slotChanged || loadedSlotRef.current === -1) {
-          player.loadVideoById({
-            videoId,
-            startSeconds: currentClip?.start || 0,
-          });
-        }
+        player.loadVideoById({
+          videoId,
+          startSeconds: currentClip?.start || 0,
+        });
         player.playVideo();
-      } else if (slotChanged || loadedSlotRef.current === -1) {
+      } else {
         player.cueVideoById({
           videoId,
           startSeconds: currentClip?.start || 0,
@@ -302,6 +369,38 @@ export function MainPlayer() {
   }, [isPlayingPowerHour, isPlaying]);
 
   useEffect(() => {
+    if (!isPlayingPowerHour || isPlaying) {
+      return;
+    }
+    const timeout = window.setTimeout(() => {
+      setNeedsTapToStart(true);
+    }, 1200);
+    return () => window.clearTimeout(timeout);
+  }, [isPlayingPowerHour, isPlaying, currentPlaybackSlotIndex]);
+
+  useEffect(() => {
+    if (!showAirPlayTip) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeAirPlayTip();
+      }
+    };
+    const handlePointerDown = (event: MouseEvent) => {
+      if (airPlayTipRef.current && !airPlayTipRef.current.contains(event.target as Node)) {
+        closeAirPlayTip();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [showAirPlayTip, closeAirPlayTip]);
+
+  useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
@@ -324,7 +423,6 @@ export function MainPlayer() {
     const previous = findPlayableSlot(clips, displaySlotIndex - 1, -1);
     if (previous == null) {
       showToast('Already at the first clip');
-      jumpToSlot(displaySlotIndex);
       return;
     }
     window.lastAdvanceTime = Date.now();
@@ -352,6 +450,7 @@ export function MainPlayer() {
         showToast('Add a YouTube clip to start the power hour');
         return;
       }
+      playSlotNow(startSlot);
       setActiveSlot(startSlot);
       setCurrentPlaybackSlot(startSlot);
       setPlayingPowerHour(true);
@@ -362,8 +461,16 @@ export function MainPlayer() {
     if (!player) return;
     if (isPlaying) {
       player.pauseVideo();
+      setIsPlaying(false);
     } else {
       player.playVideo();
+    }
+  };
+
+  const handleTapToStart = () => {
+    playPowerHourPlayer();
+    if (videoId) {
+      playSlotNow(displaySlotIndex);
     }
   };
 
@@ -399,7 +506,7 @@ export function MainPlayer() {
             </button>
             <button
               type="button"
-              onClick={toggleTvMode}
+              onClick={handleToggleTvMode}
               className="text-text-muted hover:text-primary transition-colors"
               aria-label="Toggle TV mode"
             >
@@ -449,18 +556,47 @@ export function MainPlayer() {
 
         {videoId && !showDrinkScreen && !isTvMode && (
           <div className="absolute top-3 right-3 bg-surface-dark/80 backdrop-blur-sm border border-surface-light px-3 py-1 rounded text-primary font-mono text-[10px] md:text-sm z-10 pointer-events-none">
-            {(currentTime || 0).toFixed(1)}s / {(currentClip?.end || 60).toFixed(1)}s
+            {currentTime.toFixed(1)}s / {(currentClip?.end || 60).toFixed(1)}s
           </div>
         )}
 
         {showAirPlayTip && (
-          <div className="absolute inset-x-3 top-3 z-30 bg-black border border-surface-light rounded-xl px-3 py-3 text-[11px] font-mono text-text-muted leading-relaxed shadow-2xl">
-            <p className="text-text-main uppercase tracking-widest text-[10px] mb-1">AirPlay / TV</p>
-            <p>
-              Embedded YouTube players often cannot show the system AirPlay button. On iPhone, open Control Center,
-              tap Screen Mirroring, and choose your TV. Keep this tab open. TV Mode gives a clean full-screen stage
-              for the TV. If YouTube’s own controls appear, use the AirPlay icon there when it is available.
-            </p>
+          <div className="absolute inset-0 z-30 bg-black/50" data-testid="airplay-tip-backdrop">
+            <div
+              ref={airPlayTipRef}
+              className="absolute inset-x-3 top-3 bg-black border border-surface-light rounded-xl px-3 py-3 text-[11px] font-mono text-text-muted leading-relaxed shadow-2xl"
+              role="dialog"
+              aria-label="AirPlay and TV casting help"
+            >
+              <div className="flex items-start justify-between gap-3 mb-1">
+                <p className="text-text-main uppercase tracking-widest text-[10px]">AirPlay / TV</p>
+                <button
+                  type="button"
+                  onClick={closeAirPlayTip}
+                  className="h-11 w-11 -mt-2 -mr-2 rounded-full flex items-center justify-center text-text-main hover:text-primary"
+                  aria-label="Close AirPlay help"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <p>
+                Embedded YouTube players often cannot show the system AirPlay button. On iPhone, open Control Center,
+                tap Screen Mirroring, and choose your TV. Keep this tab open. TV Mode gives a clean full-screen stage
+                for the TV. If YouTube’s own controls appear, use the AirPlay icon there when it is available.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {needsTapToStart && isPlayingPowerHour && !isPlaying && !showDrinkScreen && (
+          <div className="absolute inset-0 z-40 bg-black/70 flex items-center justify-center p-4">
+            <button
+              type="button"
+              onClick={handleTapToStart}
+              className="min-h-14 px-6 rounded-full bg-primary text-black font-black uppercase tracking-widest text-sm"
+            >
+              Tap to Start Power Hour
+            </button>
           </div>
         )}
 
@@ -489,7 +625,7 @@ export function MainPlayer() {
           </div>
           <div className="text-right shrink-0">
             <div className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Countdown</div>
-            <div className="text-4xl md:text-6xl font-black italic text-primary leading-none">
+            <div className="text-4xl md:text-6xl font-black italic text-primary leading-none" data-testid="tv-countdown">
               {Math.ceil(remainingSeconds)}
             </div>
           </div>
@@ -507,7 +643,7 @@ export function MainPlayer() {
             </div>
             <div className="text-right shrink-0">
               <div className="text-[10px] font-mono text-text-muted uppercase tracking-widest">Left</div>
-              <div className="text-lg font-black italic text-primary leading-none">{Math.ceil(remainingSeconds)}s</div>
+              <div className="text-lg font-black italic text-primary leading-none" data-testid="clip-countdown">{Math.ceil(remainingSeconds)}s</div>
             </div>
           </div>
         )}
@@ -552,7 +688,7 @@ export function MainPlayer() {
               </button>
               <button
                 type="button"
-                onClick={toggleTvMode}
+                onClick={handleToggleTvMode}
                 className="h-12 px-3 rounded-xl bg-surface border border-surface-light text-text-muted hover:text-primary font-mono text-[10px] uppercase tracking-widest whitespace-nowrap"
               >
                 Exit TV
@@ -570,7 +706,6 @@ export function MainPlayer() {
             </button>
           )}
         </div>
-
       </div>
 
       {player && <GlobalPlayerBridge player={player} />}

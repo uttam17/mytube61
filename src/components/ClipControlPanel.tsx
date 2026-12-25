@@ -5,6 +5,8 @@ import { usePowerHourStore } from '@/store/usePowerHourStore';
 import { logAnalyticsEvent } from '@/lib/analytics';
 import { extractYouTubeVideoId, formatTime } from '@/lib/utils';
 import { fetchYoutubeMeta } from '@/lib/youtubeMeta';
+import { loadAndPlayClip, pausePowerHourPlayer } from '@/lib/playerCommands';
+import { findPlayableSlot } from '@/lib/playback';
 import { Play, Square, Scissors, Timer, Trash2, Maximize } from 'lucide-react';
 
 export function ClipControlPanel() {
@@ -93,11 +95,14 @@ export function ClipControlPanel() {
 
   const togglePlayback = () => {
     if (isPlayingPowerHour) {
+      pausePowerHourPlayer();
       setPlayingPowerHour(false);
     } else {
-      setCurrentPlaybackSlot(activeSlotIndex);
+      const startSlot = findPlayableSlot(clips, activeSlotIndex, 1) ?? activeSlotIndex;
+      loadAndPlayClip(clips[startSlot]);
+      setCurrentPlaybackSlot(startSlot);
       setPlayingPowerHour(true);
-      void logAnalyticsEvent('power_hour_play_start', { slot: activeSlotIndex + 1 });
+      void logAnalyticsEvent('power_hour_play_start', { slot: startSlot + 1 });
     }
   };
 
