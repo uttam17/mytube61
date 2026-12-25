@@ -2,6 +2,7 @@
 
 import { MainPlayer } from '@/components/MainPlayer';
 import { ClipControlPanel } from '@/components/ClipControlPanel';
+import { EditorTools } from '@/components/EditorTools';
 import { FilmStrip } from '@/components/FilmStrip';
 import { AuthMenu } from '@/components/AuthMenu';
 import { SafeImage } from '@/components/SafeImage';
@@ -680,9 +681,12 @@ function EditorContent() {
         </div>
 
         {!isFullscreen && !isTvMode && (
-          <div className="shrink-0 max-w-5xl w-full mx-auto shadow-[0_10px_30px_rgba(0,0,0,0.5)] z-10 rounded-lg overflow-hidden border border-surface-light">
-            <ClipControlPanel />
-          </div>
+          <>
+            <EditorTools />
+            <div className="shrink-0 max-w-5xl w-full mx-auto shadow-[0_10px_30px_rgba(0,0,0,0.5)] z-10 rounded-lg overflow-hidden border border-surface-light">
+              <ClipControlPanel />
+            </div>
+          </>
         )}
       </main>
 

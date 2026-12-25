@@ -206,6 +206,46 @@ async function youtubePlaybackBlocked(page) {
   return (await page.locator('iframe[src*="youtube.com"], iframe[title*="YouTube"]').count()) > 0;
 }
 
+async function assertEditorToolsInViewport(page, viewportName) {
+  const viewportWidth = page.viewportSize()?.width || 390;
+  await page.goto(`${previewUrl}/editor`, { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('editor-tools').waitFor({ timeout: 20000 });
+
+  const labels = ['Bulk Add', 'Search', 'Check Clips'];
+  for (const label of labels) {
+    const button = page.getByRole('button', { name: new RegExp(label, 'i') });
+    await button.waitFor({ timeout: 10000 });
+    const box = await button.boundingBox();
+    if (!box) {
+      fail(`${viewportName} editor ${label} trigger did not render`);
+      continue;
+    }
+    if (box.x < -1 || box.x + box.width > viewportWidth + 1) {
+      fail(`${viewportName} editor ${label} is clipped (right=${Math.round(box.x + box.width)}, viewport=${viewportWidth})`);
+    } else {
+      pass(`${viewportName} editor ${label} stays inside ${viewportWidth}px`);
+    }
+  }
+
+  await page.getByRole('button', { name: /bulk add/i }).click();
+  await page.getByRole('dialog', { name: /import clips/i }).waitFor({ timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: /import clips/i }).waitFor({ state: 'detached', timeout: 5000 });
+  pass(`${viewportName} Bulk Add modal opens and Escape closes it`);
+
+  await page.getByRole('button', { name: /^search$/i }).click();
+  await page.getByRole('dialog', { name: /search clips/i }).waitFor({ timeout: 5000 });
+  await page.keyboard.press('Escape');
+  pass(`${viewportName} Search panel opens and Escape closes it`);
+
+  await page.getByRole('button', { name: /check clips/i }).click();
+  await page.getByRole('dialog', { name: /check clips/i }).waitFor({ timeout: 5000 });
+  await page.keyboard.press('Escape');
+  pass(`${viewportName} Check Clips panel opens and Escape closes it`);
+
+  await assertNoHorizontalOverflow(page, `${viewportName} /editor tools`);
+}
+
 async function checkEditor(page, hourId, viewportName) {
   await page.goto(`${previewUrl}/editor?id=${encodeURIComponent(hourId)}&play=1`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Play', exact: true }).waitFor({ timeout: 20000 });
@@ -276,6 +316,7 @@ try {
   for (const viewport of viewports) {
     const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
     await checkHome(page, viewport.name);
+    await assertEditorToolsInViewport(page, viewport.name);
     if (hourId) {
       await checkHour(page, hourId, viewport.name);
       await checkEditor(page, hourId, viewport.name);

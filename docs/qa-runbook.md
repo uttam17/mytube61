@@ -18,6 +18,11 @@ All three commands must finish with zero errors and zero warnings.
 
 - Mocked YouTube player behavior in `MainPlayer`: Play/Pause, Stop, clip-end advance, Skip/Prev, unavailable-clip skip, AirPlay tip dismiss, and TV Mode exit
 - `/hour` share-bar regression: `min-w-0` / wrapping / truncation classes so a long preview URL cannot push Copy Link off a 390px screen
+- Bulk URL / ID / timestamp parsing, duplicate skipping, and 61-clip capping
+- Playlist `list=` extraction from playlist and watch URLs
+- Slot fill (`fill-empty` vs `replace`) including leftover imports
+- Dead-clip validation state, progress, and unavailable slot indexes
+- Catalog clip search filtering by title, channel, and hour name
 
 ## 2. Preview URL checks
 
@@ -34,7 +39,13 @@ The script checks mobile `390x844` and desktop `1280x800`:
 - `/` loads the hero and public catalog after Firestore hour links appear
 - `/hour?id=...` shows tracklist titles, YouTube thumbnails, Share, and Copy Link
 - Mobile `/hour` at 390px: Play Power Hour, Share, Copy Link, and the share URL box must stay inside the viewport (`rect.right <= 390 + 1`). Do not rely on `documentElement.scrollWidth` alone — `overflow-x: hidden` can hide clipped controls
-- `/editor?id=...&play=1` loads guest watch mode and exercises Skip/Prev, TV Mode enter/exit, and AirPlay tip open/close
+- `/editor` (new session, edit mode) shows **Bulk Add**, **Search**, and **Check Clips**. At 390px and 1280px those triggers must stay inside the viewport. Each panel opens and Escape closes it
+- Bulk Paste: paste mixed YouTube URLs/IDs, confirm parsed / duplicate / invalid counts, then Fill empty slots vs Replace from clip #1
+- Playlist Import: with `NEXT_PUBLIC_YOUTUBE_API_KEY` set, preview a `list=` URL and apply up to 61 items. Without a key, confirm the friendly note and **Switch to Bulk Paste**
+- Clip Search: catalog search works with no API key and can Add a public-hour clip to the selected empty slot or next open slot. YouTube Search appears only when the API key is set; otherwise **Open YouTube Search** is offered
+- Check Clips: run the checker, confirm progress, DEAD badges on the filmstrip, and one-click **Remove** or **Jump to Slot**
+- Desktop keyboard shortcuts (when not typing in an input): Space play/pause, ArrowRight next clip, ArrowLeft previous clip, `f` toggles TV Mode
+- `/editor?id=...&play=1` loads guest watch mode and exercises Skip/Prev, TV Mode enter/exit, and AirPlay tip open/close. Guest watch mode hides Bulk Add / Search / Check Clips
 - Stop must clear **POWER HOUR ACTIVE** and dismiss any **Tap to Start Power Hour** overlay
 - Play/Pause is a pass only if **Pause** appears. If YouTube shows a datacenter bot check such as “Sign in to confirm you’re not a bot”, log that as **BLOCKED** rather than a silent pass
 - No horizontal overflow or clipped off-screen controls

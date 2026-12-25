@@ -88,6 +88,8 @@ function slimClips(raw: unknown): Clip[] {
   });
 }
 
+export const PUBLIC_CATALOG_SEARCH_SIZE = 40;
+
 export async function fetchPublicCatalog(pageSize = PUBLIC_CATALOG_PAGE_SIZE): Promise<CatalogPowerHour[]> {
   const publicQuery = query(
     collection(db, 'powerhours'),
