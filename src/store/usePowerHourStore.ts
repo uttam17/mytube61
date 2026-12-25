@@ -28,7 +28,10 @@ interface PowerHourState {
   clearSlot: (index: number) => void;
   setLibraryOpen: (isOpen: boolean) => void;
   loadPowerHour: (savedClips: unknown) => void;
+  setClips: (newClips: Clip[]) => void;
   reorderClips: (newClips: Clip[]) => void;
+  unavailableSlotIndexes: number[];
+  setUnavailableSlotIndexes: (indexes: number[]) => void;
   setCanEdit: (canEdit: boolean) => void;
   isFullscreen: boolean;
   toggleFullscreen: () => void;
@@ -50,6 +53,7 @@ export const usePowerHourStore = create<PowerHourState>((set) => ({
   isTvMode: false,
   lastLocalEditAt: 0,
   canEdit: false,
+  unavailableSlotIndexes: [],
 
   setActiveSlot: (index) => set({ activeSlotIndex: index }),
 
@@ -108,6 +112,19 @@ export const usePowerHourStore = create<PowerHourState>((set) => ({
     };
     return { clips: newClips, lastLocalEditAt: Date.now() };
   }),
+
+  setClips: (newClips) => set((state) => {
+    if (!state.canEdit) return state;
+    const fullClips = Array.from({ length: 61 }).map((_, i) => createEmptyClip(i + 1));
+    newClips.forEach((clip, index) => {
+      if (index >= 0 && index < 61) {
+        fullClips[index] = { ...normalizeClip(clip, index + 1), slot: index + 1 };
+      }
+    });
+    return { clips: fullClips, lastLocalEditAt: Date.now(), unavailableSlotIndexes: [] };
+  }),
+
+  setUnavailableSlotIndexes: (indexes) => set({ unavailableSlotIndexes: indexes }),
 
   reorderClips: (newClips) => set((state) => {
     if (!state.canEdit) return state;

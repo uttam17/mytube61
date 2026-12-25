@@ -17,6 +17,7 @@ export function FilmStrip() {
     setCurrentPlaybackSlot,
     reorderClips,
     canEdit,
+    unavailableSlotIndexes,
   } = usePowerHourStore();
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -60,6 +61,7 @@ export function FilmStrip() {
             const isPlaying = isPlayingPowerHour && index === currentPlaybackSlotIndex;
             const videoId = extractYouTubeVideoId(clip.url);
             const hasContent = !!clip.url;
+            const isUnavailable = unavailableSlotIndexes.includes(index);
 
             return (
               <Reorder.Item
@@ -83,6 +85,7 @@ export function FilmStrip() {
                     ${isPlaying ? 'border-tertiary shadow-[0_0_15px_rgba(57,255,20,0.5)] scale-110 z-20' : ''}
                     ${!isActive && !isPlaying ? 'border-surface-light hover:border-text-muted opacity-70 hover:opacity-100' : ''}
                     ${!hasContent ? 'bg-surface border-dashed' : 'bg-black'}
+                    ${isUnavailable ? 'border-red-500 shadow-[0_0_10px_rgba(239,68,68,0.45)]' : ''}
                   `}
                 >
                   {hasContent && videoId ? (
@@ -112,7 +115,12 @@ export function FilmStrip() {
                       PLAYING
                     </div>
                   )}
-                  {hasContent && !isPlaying && (
+                  {isUnavailable && (
+                    <div className="absolute bottom-1 left-1 text-red-400 text-[8px] md:text-[10px] font-bold bg-black/80 px-1 rounded pointer-events-none">
+                      DEAD
+                    </div>
+                  )}
+                  {hasContent && !isPlaying && !isUnavailable && (
                     <div className="absolute bottom-1 right-1 text-text-muted text-[8px] md:text-[10px] bg-black/80 px-1 rounded pointer-events-none">
                       {Math.round(clip.end - clip.start)}s
                     </div>

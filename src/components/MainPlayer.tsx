@@ -179,7 +179,7 @@ export function MainPlayer() {
     }, 800);
   }, [advanceFrom, isPlayingPowerHour]);
 
-  const handleToggleTvMode = () => {
+  const handleToggleTvMode = useCallback(() => {
     setShowAirPlayTip(false);
     if (isTvMode) {
       if (isFullscreen) {
@@ -190,7 +190,7 @@ export function MainPlayer() {
       }
     }
     toggleTvMode();
-  };
+  }, [isFullscreen, isTvMode, toggleFullscreen, toggleTvMode]);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -419,7 +419,7 @@ export function MainPlayer() {
     };
   }, [videoId, currentClip?.title, titleById]);
 
-  const handlePrev = () => {
+  const handlePrev = useCallback(() => {
     const previous = findPlayableSlot(clips, displaySlotIndex - 1, -1);
     if (previous == null) {
       showToast('Already at the first clip');
@@ -427,9 +427,9 @@ export function MainPlayer() {
     }
     window.lastAdvanceTime = Date.now();
     jumpToSlot(previous);
-  };
+  }, [clips, displaySlotIndex, jumpToSlot, showToast]);
 
-  const handleNext = () => {
+  const handleNext = useCallback(() => {
     if (isPlayingPowerHour) {
       advanceFrom(displaySlotIndex);
       return;
@@ -441,9 +441,9 @@ export function MainPlayer() {
       return;
     }
     jumpToSlot(next);
-  };
+  }, [advanceFrom, clips, displaySlotIndex, isPlayingPowerHour, jumpToSlot, showToast]);
 
-  const handlePlayPause = () => {
+  const handlePlayPause = useCallback(() => {
     if (!isPlayingPowerHour) {
       const startSlot = findPlayableSlot(clips, displaySlotIndex, 1);
       if (startSlot == null) {
@@ -465,7 +465,44 @@ export function MainPlayer() {
     } else {
       player.playVideo();
     }
-  };
+  }, [clips, displaySlotIndex, isPlaying, isPlayingPowerHour, playSlotNow, player, setActiveSlot, setCurrentPlaybackSlot, setPlayingPowerHour, showToast]);
+
+  useEffect(() => {
+    const isTypingTarget = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isTypingTarget(event.target)) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+
+      if (event.key === ' ' || event.code === 'Space') {
+        event.preventDefault();
+        handlePlayPause();
+        return;
+      }
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        handleNext();
+        return;
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        handlePrev();
+        return;
+      }
+      if (event.key === 'f' || event.key === 'F') {
+        event.preventDefault();
+        handleToggleTvMode();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleNext, handlePlayPause, handlePrev, handleToggleTvMode]);
 
   const handleTapToStart = () => {
     playPowerHourPlayer();
@@ -646,6 +683,12 @@ export function MainPlayer() {
               <div className="text-lg font-black italic text-primary leading-none" data-testid="clip-countdown">{Math.ceil(remainingSeconds)}s</div>
             </div>
           </div>
+        )}
+
+        {!isTvMode && (
+          <p className="hidden md:block text-center text-[10px] font-mono text-text-muted uppercase tracking-widest mb-2">
+            Space play/pause · ← → skip · F TV Mode
+          </p>
         )}
 
         <div className="flex items-center justify-center gap-2 md:gap-3">
