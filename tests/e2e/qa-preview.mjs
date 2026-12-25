@@ -12,6 +12,7 @@ const viewports = [
 ];
 
 const failures = [];
+const blocked = [];
 
 function fail(message) {
   failures.push(message);
@@ -22,18 +23,69 @@ function pass(message) {
   console.log(`PASS  ${message}`);
 }
 
+function blockedCheck(message) {
+  blocked.push(message);
+  console.log(`BLOCKED  ${message}`);
+}
+
 async function assertNoHorizontalOverflow(page, label) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  if (overflow > 1) {
-    fail(`${label} has horizontal overflow of ${overflow}px`);
-  } else {
-    pass(`${label} has no horizontal overflow`);
+  const overflow = await page.evaluate(() => {
+    const viewportWidth = window.innerWidth;
+    const docOverflow = document.documentElement.scrollWidth - viewportWidth;
+    const isInsideHorizontalScroller = (element) => {
+      let node = element.parentElement;
+      while (node) {
+        const style = window.getComputedStyle(node);
+        if ((style.overflowX === 'auto' || style.overflowX === 'scroll') && node.scrollWidth > node.clientWidth + 1) {
+          return true;
+        }
+        node = node.parentElement;
+      }
+      return false;
+    };
+    const clipped = [...document.querySelectorAll('a,button,input')]
+      .filter((element) => !isInsideHorizontalScroller(element))
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          text: (element.textContent || element.getAttribute('aria-label') || '').trim().slice(0, 48),
+          right: rect.right,
+          left: rect.left,
+          width: rect.width,
+        };
+      })
+      .filter((item) => item.width > 0 && (item.right > viewportWidth + 1 || item.left < -1));
+    return { docOverflow, clipped, viewportWidth };
+  });
+
+  if (overflow.docOverflow > 1) {
+    fail(`${label} has document overflow of ${overflow.docOverflow}px`);
+  }
+  if (overflow.clipped.length > 0) {
+    fail(`${label} has clipped off-screen controls: ${overflow.clipped.map((item) => `${item.text || 'control'} right=${Math.round(item.right)}`).join('; ')}`);
+  }
+  if (overflow.docOverflow <= 1 && overflow.clipped.length === 0) {
+    pass(`${label} has no horizontal overflow or clipped controls`);
+  }
+}
+
+async function waitForPublicHourLinks(page) {
+  await page.goto(`${previewUrl}/`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: /choose your/i }).waitFor({ timeout: 15000 });
+  try {
+    await page.locator('a[href*="/hour?id="], a[href*="/editor?id="]').first().waitFor({ timeout: 20000 });
+  } catch {
+    // Catalog may be empty; HOUR_ID can still supply a fallback.
   }
 }
 
 async function firstPublicHourId(page) {
-  await page.goto(`${previewUrl}/`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('heading', { name: /choose your/i }).waitFor({ timeout: 15000 });
+  if (process.env.HOUR_ID) {
+    pass(`Using HOUR_ID override ${process.env.HOUR_ID}`);
+    return process.env.HOUR_ID;
+  }
+
+  await waitForPublicHourLinks(page);
   const tracklist = page.locator('a[href*="/hour?id="]').first();
   if (await tracklist.count()) {
     const href = await tracklist.getAttribute('href');
@@ -45,7 +97,7 @@ async function firstPublicHourId(page) {
     const href = await play.getAttribute('href');
     return href ? new URL(href, previewUrl).searchParams.get('id') : null;
   }
-  return process.env.HOUR_ID || null;
+  return null;
 }
 
 async function checkStaticRoutes(page) {
@@ -69,17 +121,56 @@ async function checkStaticRoutes(page) {
 }
 
 async function checkHome(page, viewportName) {
-  await page.goto(`${previewUrl}/`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('heading', { name: /choose your/i }).waitFor({ timeout: 15000 });
+  await waitForPublicHourLinks(page);
   const catalogVisible = await page.getByText(/public catalog/i).first().isVisible();
   if (!catalogVisible) fail(`${viewportName} home is missing the public catalog`);
   else pass(`${viewportName} home shows hero and catalog`);
   await assertNoHorizontalOverflow(page, `${viewportName} /`);
 }
 
+async function assertHourShareBarInViewport(page, viewportName) {
+  const viewportWidth = page.viewportSize()?.width || 390;
+  const result = await page.evaluate((width) => {
+    const labels = ['Play Power Hour', 'Share', 'Copy Link'];
+    const controls = labels.map((label) => {
+      const element = [...document.querySelectorAll('a,button')].find((node) => (node.textContent || '').includes(label));
+      if (!element) return { label, missing: true };
+      const rect = element.getBoundingClientRect();
+      return { label, missing: false, right: rect.right, left: rect.left, width: rect.width };
+    });
+    const urlBox = document.querySelector('[data-testid="hour-share-url"]');
+    const urlRect = urlBox ? urlBox.getBoundingClientRect() : null;
+    return {
+      controls,
+      url: urlRect
+        ? { right: urlRect.right, left: urlRect.left, width: urlRect.width, fits: urlRect.right <= width + 1 && urlRect.left >= -1 }
+        : null,
+    };
+  }, viewportWidth);
+
+  for (const control of result.controls) {
+    if (control.missing) {
+      fail(`${viewportName} /hour missing ${control.label}`);
+    } else if (control.right > viewportWidth + 1 || control.left < -1) {
+      fail(`${viewportName} /hour ${control.label} is clipped (right=${Math.round(control.right)}, viewport=${viewportWidth})`);
+    } else {
+      pass(`${viewportName} /hour ${control.label} stays inside ${viewportWidth}px`);
+    }
+  }
+
+  if (!result.url) {
+    fail(`${viewportName} /hour missing share URL box`);
+  } else if (!result.url.fits) {
+    fail(`${viewportName} /hour share URL box is clipped (right=${Math.round(result.url.right)}, viewport=${viewportWidth})`);
+  } else {
+    pass(`${viewportName} /hour share URL box stays inside ${viewportWidth}px`);
+  }
+}
+
 async function checkHour(page, hourId, viewportName) {
   await page.goto(`${previewUrl}/hour?id=${encodeURIComponent(hourId)}`, { waitUntil: 'domcontentloaded' });
   await page.locator('ol li, h1').first().waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: /copy link/i }).waitFor({ timeout: 15000 });
   const thumbs = page.locator('img[src*="i.ytimg.com"]');
   if ((await thumbs.count()) === 0) fail(`${viewportName} hour page has no YouTube thumbnails`);
   else pass(`${viewportName} hour page shows thumbnails`);
@@ -89,6 +180,30 @@ async function checkHour(page, hourId, viewportName) {
   if (!(await page.getByRole('button', { name: /share/i }).isVisible())) fail(`${viewportName} hour page missing Share`);
   if (!(await page.getByRole('button', { name: /copy link/i }).isVisible())) fail(`${viewportName} hour page missing Copy Link`);
   await assertNoHorizontalOverflow(page, `${viewportName} /hour`);
+  if (viewportName === 'mobile') {
+    await assertHourShareBarInViewport(page, viewportName);
+  }
+}
+
+async function youtubePlaybackBlocked(page) {
+  const bodyText = await page.locator('body').innerText();
+  if (/sign in to confirm you.?re not a bot|confirm you.?re not a bot|this video is unavailable/i.test(bodyText)) {
+    return true;
+  }
+
+  for (const frame of page.frames()) {
+    if (!/youtube\.com|youtube-nocookie\.com/.test(frame.url())) continue;
+    try {
+      const frameText = await frame.locator('body').innerText({ timeout: 2000 });
+      if (/sign in to confirm you.?re not a bot|confirm you.?re not a bot|this video is unavailable/i.test(frameText)) {
+        return true;
+      }
+    } catch {
+      // Cross-origin frames may be unreadable; the iframe presence check below still applies.
+    }
+  }
+
+  return (await page.locator('iframe[src*="youtube.com"], iframe[title*="YouTube"]').count()) > 0;
 }
 
 async function checkEditor(page, hourId, viewportName) {
@@ -96,26 +211,48 @@ async function checkEditor(page, hourId, viewportName) {
   await page.getByRole('button', { name: 'Play', exact: true }).waitFor({ timeout: 20000 });
   await assertNoHorizontalOverflow(page, `${viewportName} /editor`);
 
-  const play = page.getByRole('button', { name: 'Play', exact: true });
-  if (await play.isVisible()) {
-    await play.click();
+  const tapToStart = page.getByRole('button', { name: /tap to start power hour/i });
+  if (await tapToStart.isVisible().catch(() => false)) {
+    await tapToStart.click();
+  } else {
+    const play = page.getByRole('button', { name: 'Play', exact: true });
+    if (await play.isVisible()) {
+      await play.click();
+    }
   }
+
   const pause = page.getByRole('button', { name: 'Pause', exact: true });
-  if (await pause.isVisible().catch(() => false)) {
+  const pauseVisible = await pause.waitFor({ state: 'visible', timeout: 6000 }).then(() => true).catch(() => false);
+  if (pauseVisible) {
     await pause.click();
     pass(`${viewportName} editor Play/Pause toggled`);
+  } else if (await youtubePlaybackBlocked(page)) {
+    blockedCheck(`${viewportName} Play/Pause: YouTube embed did not enter playing state in this automated browser (bot check, unavailable embed, or autoplay gate). Confirm Play/Pause on iPhone Safari.`);
   } else {
-    pass(`${viewportName} editor Play control is present`);
+    fail(`${viewportName} editor Play did not become Pause, and no YouTube iframe was available to explain the block`);
   }
 
   await page.getByRole('button', { name: 'Skip to next clip' }).click();
   await page.getByRole('button', { name: 'Previous clip' }).click();
   pass(`${viewportName} editor Skip/Prev clicked`);
 
-  const stop = page.getByRole('button', { name: /stop/i });
+  const activeBanner = page.getByText(/power hour active/i);
+  if (!(await activeBanner.isVisible().catch(() => false))) {
+    const play = page.getByRole('button', { name: 'Play', exact: true });
+    if (await play.isVisible().catch(() => false)) await play.click();
+  }
+
+  const stop = page.getByRole('button', { name: /^stop$/i });
   if (await stop.isVisible().catch(() => false)) {
     await stop.click();
-    pass(`${viewportName} editor Stop clicked`);
+    const stillActive = await page.getByText(/power hour active/i).isVisible().catch(() => false);
+    const overlayVisible = await tapToStart.isVisible().catch(() => false);
+    if (stillActive) fail(`${viewportName} Stop left POWER HOUR ACTIVE visible`);
+    else pass(`${viewportName} Stop cleared POWER HOUR ACTIVE`);
+    if (overlayVisible) fail(`${viewportName} Stop left the tap-to-start overlay visible`);
+    else pass(`${viewportName} Stop dismissed any tap-to-start overlay`);
+  } else {
+    fail(`${viewportName} editor Stop button was not visible after starting the power hour`);
   }
 
   await page.getByRole('button', { name: 'AirPlay and TV casting help' }).click();
@@ -133,7 +270,7 @@ try {
   const hourId = await firstPublicHourId(setupPage);
   await setupPage.close();
   if (!hourId) {
-    fail('Could not find a public hour id from the home catalog. Set HOUR_ID if needed.');
+    fail('Could not find a public hour id from the home catalog after waiting for Firestore hydration. Set HOUR_ID if needed.');
   }
 
   for (const viewport of viewports) {
@@ -150,6 +287,11 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+if (blocked.length) {
+  console.log(`\n${blocked.length} environment-blocked check(s):`);
+  for (const message of blocked) console.log(`- ${message}`);
 }
 
 if (failures.length) {
