@@ -2,9 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
-import { SeededHourCard } from '@/components/SeededHourCard';
+import { PowerHoursCatalog } from '@/components/PowerHoursCatalog';
 import { SEEDED_HOURS } from '@/data/seededHours';
-import { POWER_HOUR_CATEGORIES } from '@/lib/powerHourCategories';
 import { SITE_NAME, absoluteUrl, serializeJsonLd } from '@/lib/site';
 
 const title = 'Power Hours by Decade and Genre';
@@ -63,23 +62,7 @@ export default function PowerHoursIndexPage() {
           <Link href="/rules" className="text-primary hover:underline">power hour rules</Link>.
         </p>
 
-        <div className="flex flex-wrap gap-2 mb-10">
-          {POWER_HOUR_CATEGORIES.map((category) => (
-            <Link
-              key={category.slug}
-              href={`/power-hours/${category.slug}`}
-              className="min-h-11 px-3 inline-flex items-center rounded-full border border-surface-light text-[10px] font-mono uppercase tracking-widest hover:border-primary hover:text-primary"
-            >
-              {category.shortName}
-            </Link>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {SEEDED_HOURS.map((hour) => (
-            <SeededHourCard key={hour.id} hour={hour} />
-          ))}
-        </div>
+        <PowerHoursCatalog initialFilter="all" />
       </main>
       <SiteFooter />
     </div>

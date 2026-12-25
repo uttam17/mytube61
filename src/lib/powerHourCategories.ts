@@ -90,6 +90,24 @@ export const POWER_HOUR_CATEGORIES: PowerHourCategory[] = [
   },
 ];
 
+export const POWER_HOUR_FILTER_CHIPS = [
+  { slug: 'all', label: 'All', href: '/power-hours' },
+  { slug: '80s', label: '80s', href: '/power-hours/80s' },
+  { slug: '90s', label: '90s', href: '/power-hours/90s' },
+  { slug: '2000s', label: '2000s', href: '/power-hours/2000s' },
+  { slug: '2010s', label: '2010s', href: '/power-hours/2010s' },
+  { slug: 'hip-hop', label: 'Hip-Hop', href: '/power-hours/hip-hop' },
+  { slug: 'pop', label: 'Pop', href: '/power-hours/pop' },
+  { slug: 'rock', label: 'Rock', href: '/power-hours/rock' },
+  { slug: 'country', label: 'Country', href: '/power-hours/country' },
+  { slug: 'edm', label: 'EDM', href: '/power-hours/edm' },
+  { slug: 'party-classics', label: 'Party Classics', href: '/power-hours/party-classics' },
+] as const;
+
+export function powerHourChipHref(slug: string): string {
+  return slug === 'all' ? '/power-hours' : `/power-hours/${slug}`;
+}
+
 export const COMMUNITY_FILTERS = [
   { slug: 'all', label: 'All' },
   { slug: '80s', label: '80s' },

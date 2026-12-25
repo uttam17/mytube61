@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
-import { SeededHourCard } from '@/components/SeededHourCard';
+import { PowerHoursCatalog } from '@/components/PowerHoursCatalog';
 import { getSeededHoursByCategory } from '@/data/seededHours';
 import {
   POWER_HOUR_CATEGORIES,
@@ -84,26 +84,8 @@ export default async function PowerHourCategoryPage({
         <h1 className="text-4xl md:text-6xl font-black italic tracking-tighter leading-none mb-4">{category.title}</h1>
         <p className="text-text-muted font-mono text-sm max-w-3xl leading-relaxed mb-8">{category.intro}</p>
 
-        {hours.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-12">
-            {hours.map((hour) => (
-              <SeededHourCard key={hour.id} hour={hour} />
-            ))}
-          </div>
-        ) : (
-          <p className="text-text-muted font-mono text-sm mb-12">No curated hours are tagged for this category yet.</p>
-        )}
-
-        <div className="flex flex-wrap gap-2 mb-6">
-          {POWER_HOUR_CATEGORIES.filter((item) => item.slug !== category.slug).map((item) => (
-            <Link
-              key={item.slug}
-              href={`/power-hours/${item.slug}`}
-              className="min-h-11 px-3 inline-flex items-center rounded-full border border-surface-light text-[10px] font-mono uppercase tracking-widest hover:border-primary hover:text-primary"
-            >
-              {item.shortName}
-            </Link>
-          ))}
+        <div className="mb-12">
+          <PowerHoursCatalog initialFilter={category.slug} />
         </div>
         <div className="flex flex-wrap gap-4 text-[11px] font-mono uppercase tracking-widest">
           <Link href="/power-hours" className="text-primary hover:underline">All power hours</Link>

@@ -30,6 +30,7 @@ All three commands must finish with zero errors and zero warnings.
 - Seeded + Firestore catalog merging without duplicate IDs
 - Drink calculator math for players × duration × oz per sip
 - Category slug lookup and `/power-hours/[slug]` filtering
+- Power hour filter chips keep crawlable `/power-hours/<slug>` hrefs, filter by category, and reset with **All**
 
 ## 2. Preview URL checks
 
@@ -60,7 +61,8 @@ The script checks mobile `390x844` and desktop `1280x800`:
 - No horizontal overflow or clipped off-screen controls
 - `/community` shows curated hours and decade/genre filter pills; tapping **90s** still lists matching hours
 - `/power-hours` lists the curated catalog with Play and Tracklist links
-- `/power-hours/90s` (and the other category slugs) show unique intros, matching hours, and cross-links to `/rules`
+- `/power-hours` category chips keep real `/power-hours/<slug>` hrefs; clicking **90s** narrows the hour grid in place without a full reload, and **All** restores every curated hour
+- `/power-hours/90s` (and the other category slugs) show unique intros, matching hours, the same in-place chips, and cross-links to `/rules`
 - `/rules` shows standard / MyTube61 / Century Club variants, FAQ copy, responsible-drinking link, and a working drink calculator
 - Seeded `/hour?id=seed-90s-hits` shows real titles, channels, `mqdefault` thumbnails, Share, Copy Link, and Play
 - `/community`, `/terms`, `/privacy`, `/responsible-drinking`, `/rules`, `/power-hours`, `/robots.txt`, `/sitemap.xml`, and `/og-image.png` load

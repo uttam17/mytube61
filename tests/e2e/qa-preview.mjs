@@ -103,10 +103,37 @@ async function firstPublicHourId(page) {
 async function checkSeoAndRules(page, viewportName) {
   await page.goto(`${previewUrl}/power-hours`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: /power hours by/i }).waitFor({ timeout: 15000 });
-  if ((await page.locator('a[href*="/hour?id=seed-"]').count()) === 0) {
+  const allHourCount = await page.locator('[data-testid="power-hours-grid"] a[href*="/hour?id=seed-"]').count();
+  if (allHourCount === 0) {
     fail(`${viewportName} /power-hours is missing curated hour tracklist links`);
   } else {
     pass(`${viewportName} /power-hours lists curated hours`);
+  }
+  const ninetiesChip = page.getByTestId('power-hours-filter-chips').getByRole('link', { name: /^90s$/i });
+  if ((await ninetiesChip.getAttribute('href')) !== '/power-hours/90s') {
+    fail(`${viewportName} /power-hours 90s chip is missing a crawlable href`);
+  }
+  await page.evaluate(() => {
+    window.__powerHoursFilterMarker = 'in-place';
+  });
+  await ninetiesChip.click();
+  await page.getByTestId('power-hours-filter-count').waitFor({ timeout: 5000 });
+  const filteredCount = await page.locator('[data-testid="power-hours-grid"] a[href*="/hour?id=seed-"]').count();
+  const stayedInPlace = await page.evaluate(() => window.__powerHoursFilterMarker === 'in-place');
+  const stillOnIndex = new URL(page.url()).pathname.replace(/\/$/, '') === '/power-hours';
+  if (!stayedInPlace || !stillOnIndex) {
+    fail(`${viewportName} /power-hours 90s chip caused a full navigation instead of filtering in place`);
+  } else if (filteredCount === 0 || filteredCount >= allHourCount) {
+    fail(`${viewportName} /power-hours 90s chip did not narrow the hour grid (${filteredCount} of ${allHourCount})`);
+  } else {
+    pass(`${viewportName} /power-hours 90s chip filters hours in place`);
+  }
+  await page.getByTestId('power-hours-filter-chips').getByRole('link', { name: /^all$/i }).click();
+  const restoredCount = await page.locator('[data-testid="power-hours-grid"] a[href*="/hour?id=seed-"]').count();
+  if (restoredCount !== allHourCount) {
+    fail(`${viewportName} /power-hours All chip did not restore the full catalog (${restoredCount} vs ${allHourCount})`);
+  } else {
+    pass(`${viewportName} /power-hours All chip restores every curated hour`);
   }
   await assertNoHorizontalOverflow(page, `${viewportName} /power-hours`);
 
