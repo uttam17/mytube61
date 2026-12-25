@@ -120,8 +120,14 @@ export function tokenizePaste(text: string): string[] {
     .filter(Boolean);
 }
 
+function splitPasteLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
 export function parseBulkClipPaste(text: string, maxClips = MAX_POWER_HOUR_CLIPS): BulkParseResult {
-  const tokens = tokenizePaste(text);
   const clips: ParsedClipInput[] = [];
   const seen = new Set<string>();
   const playlistIds: string[] = [];
@@ -129,30 +135,39 @@ export function parseBulkClipPaste(text: string, maxClips = MAX_POWER_HOUR_CLIPS
   let invalidIgnored = 0;
   let capped = 0;
 
-  for (const token of tokens) {
-    const playlistId = extractPlaylistId(token);
-    if (playlistId && !playlistIds.includes(playlistId)) {
-      playlistIds.push(playlistId);
+  for (const line of splitPasteLines(text)) {
+    const tokens = tokenizePaste(line);
+    let lineHadClipOrPlaylist = false;
+
+    for (const token of tokens) {
+      const playlistId = extractPlaylistId(token);
+      if (playlistId && !playlistIds.includes(playlistId)) {
+        playlistIds.push(playlistId);
+      }
+      if (playlistId) lineHadClipOrPlaylist = true;
+
+      const parsed = parseYoutubeClipInput(token);
+      if (!parsed) continue;
+
+      lineHadClipOrPlaylist = true;
+
+      if (seen.has(parsed.videoId)) {
+        duplicatesSkipped += 1;
+        continue;
+      }
+
+      if (clips.length >= maxClips) {
+        capped += 1;
+        continue;
+      }
+
+      seen.add(parsed.videoId);
+      clips.push(parsed);
     }
 
-    const parsed = parseYoutubeClipInput(token);
-    if (!parsed) {
-      if (!playlistId) invalidIgnored += 1;
-      continue;
+    if (!lineHadClipOrPlaylist) {
+      invalidIgnored += 1;
     }
-
-    if (seen.has(parsed.videoId)) {
-      duplicatesSkipped += 1;
-      continue;
-    }
-
-    if (clips.length >= maxClips) {
-      capped += 1;
-      continue;
-    }
-
-    seen.add(parsed.videoId);
-    clips.push(parsed);
   }
 
   return { clips, duplicatesSkipped, invalidIgnored, capped, playlistIds };

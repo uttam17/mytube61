@@ -1,12 +1,22 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { CatalogSearchResult } from '@/components/CatalogSearchResult';
 import { EditorModal } from '@/components/EditorModal';
-import { filterCatalogClips, flattenCatalogClips, type CatalogClipHit } from '@/lib/clipSearch';
+import {
+  applyCatalogClipMeta,
+  catalogHitsNeedingMeta,
+  filterCatalogClips,
+  flattenCatalogClips,
+  type CatalogClipHit,
+} from '@/lib/clipSearch';
 import { fetchPublicCatalog, PUBLIC_CATALOG_SEARCH_SIZE, readCachedPublicCatalog } from '@/lib/publicCatalog';
 import { nextOpenSlotIndex, placeClipInSlot } from '@/lib/slotFill';
+import { fetchYoutubeMeta } from '@/lib/youtubeMeta';
 import { getYoutubeApiKey, searchYoutubeVideos, youtubeSearchUrl, type YoutubeSearchHit } from '@/lib/youtubeDataApi';
 import { usePowerHourStore } from '@/store/usePowerHourStore';
+
+const META_CONCURRENCY = 6;
 
 interface EditorSearchModalProps {
   open: boolean;
@@ -69,6 +79,32 @@ export function EditorSearchModal({ open, onClose }: EditorSearchModalProps) {
     };
   }, [apiKey, youtubeQuery]);
 
+  useEffect(() => {
+    if (!open) return;
+    const missingIds = catalogHitsNeedingMeta(catalogHits);
+    if (missingIds.length === 0) return;
+
+    let cancelled = false;
+    let index = 0;
+
+    async function worker() {
+      while (!cancelled && index < missingIds.length) {
+        const current = missingIds[index];
+        index += 1;
+        const meta = await fetchYoutubeMeta(current);
+        if (cancelled) return;
+        setCatalogHits((hits) => applyCatalogClipMeta(hits, current, meta));
+      }
+    }
+
+    const workerCount = Math.min(META_CONCURRENCY, missingIds.length);
+    void Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [catalogHits, open]);
+
   const filteredCatalog = useMemo(() => filterCatalogClips(catalogHits, query).slice(0, 24), [catalogHits, query]);
 
   const addClip = (videoId: string, title: string, channel: string, start = 0, url?: string) => {
@@ -101,19 +137,11 @@ export function EditorSearchModal({ open, onClose }: EditorSearchModalProps) {
           )}
           <ul className="flex flex-col gap-2">
             {filteredCatalog.map((hit) => (
-              <li key={`${hit.hourId}-${hit.videoId}-${hit.start}`} className="bg-surface border border-surface-light rounded-lg p-2 flex items-center gap-2 min-w-0">
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold truncate">{hit.title}</div>
-                  <div className="text-[10px] font-mono text-text-muted truncate">{hit.channel} · {hit.hourName}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => addClip(hit.videoId, hit.title, hit.channel, hit.start, hit.url)}
-                  className="shrink-0 min-h-11 px-3 rounded-lg bg-primary text-black font-mono text-[10px] uppercase tracking-widest"
-                >
-                  Add
-                </button>
-              </li>
+              <CatalogSearchResult
+                key={`${hit.hourId}-${hit.videoId}-${hit.start}`}
+                hit={hit}
+                onAdd={() => addClip(hit.videoId, hit.title, hit.channel, hit.start, hit.url)}
+              />
             ))}
           </ul>
         </section>

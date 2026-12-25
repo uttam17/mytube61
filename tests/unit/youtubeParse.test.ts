@@ -39,7 +39,17 @@ describe('bulk URL / ID parsing', () => {
     `);
     expect(result.clips.map((clip) => clip.videoId)).toEqual(['dQw4w9WgXcQ', 'oHg5SJYRHA0']);
     expect(result.duplicatesSkipped).toBe(1);
-    expect(result.invalidIgnored).toBe(1);
+    expect(result.invalidIgnored).toBe(0);
+  });
+
+  it('counts a plain invalid line as one entry and still extracts multiple URLs on one line', () => {
+    const invalid = parseBulkClipPaste('not a youtube link');
+    expect(invalid.clips).toHaveLength(0);
+    expect(invalid.invalidIgnored).toBe(1);
+
+    const mixed = parseBulkClipPaste('https://youtu.be/dQw4w9WgXcQ https://www.youtube.com/watch?v=oHg5SJYRHA0');
+    expect(mixed.clips.map((clip) => clip.videoId)).toEqual(['dQw4w9WgXcQ', 'oHg5SJYRHA0']);
+    expect(mixed.invalidIgnored).toBe(0);
   });
 
   it('caps parsed clips at 61', () => {

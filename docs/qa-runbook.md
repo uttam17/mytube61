@@ -23,6 +23,8 @@ All three commands must finish with zero errors and zero warnings.
 - Slot fill (`fill-empty` vs `replace`) including leftover imports
 - Dead-clip validation state, progress, and unavailable slot indexes
 - Catalog clip search filtering by title, channel, and hour name
+- Catalog search hydrates missing Firestore titles/channels and exposes YouTube thumbnails
+- Bulk paste counts a plain invalid line such as `not a youtube link` as 1 invalid entry while still extracting multiple URLs on one line
 
 ## 2. Preview URL checks
 
@@ -43,6 +45,8 @@ The script checks mobile `390x844` and desktop `1280x800`:
 - Bulk Paste: paste mixed YouTube URLs/IDs, confirm parsed / duplicate / invalid counts, then Fill empty slots vs Replace from clip #1
 - Playlist Import: with `NEXT_PUBLIC_YOUTUBE_API_KEY` set, preview a `list=` URL and apply up to 61 items. Without a key, confirm the friendly note and **Switch to Bulk Paste**
 - Clip Search: catalog search works with no API key and can Add a public-hour clip to the selected empty slot or next open slot. YouTube Search appears only when the API key is set; otherwise **Open YouTube Search** is offered
+- Editor Search must show real song titles and compact YouTube thumbnails (`i.ytimg.com/vi/<id>/mqdefault.jpg`), not generic `Clip from ...` placeholders. On a public hour whose clips have no stored Firestore titles (for example Kyle's Bach), searching a song name such as `Metallica` or `Sandman` must match after noembed hydration
+- Bulk Paste: a single invalid line `not a youtube link` must count as 1 invalid entry, not 4
 - Check Clips: run the checker, confirm progress, DEAD badges on the filmstrip, and one-click **Remove** or **Jump to Slot**
 - Desktop keyboard shortcuts (when not typing in an input): Space play/pause, ArrowRight next clip, ArrowLeft previous clip, `f` toggles TV Mode
 - `/editor?id=...&play=1` loads guest watch mode and exercises Skip/Prev, TV Mode enter/exit, and AirPlay tip open/close. Guest watch mode hides Bulk Add / Search / Check Clips

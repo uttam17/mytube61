@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { filterCatalogClips, flattenCatalogClips } from '@/lib/clipSearch';
+import {
+  applyCatalogClipMeta,
+  catalogClipThumbnailUrl,
+  catalogHitsNeedingMeta,
+  filterCatalogClips,
+  flattenCatalogClips,
+} from '@/lib/clipSearch';
 import type { CatalogPowerHour } from '@/lib/publicCatalog';
 
 const hours: CatalogPowerHour[] = [
@@ -54,6 +60,27 @@ const hours: CatalogPowerHour[] = [
   },
 ];
 
+const legacyHours: CatalogPowerHour[] = [
+  {
+    id: 'bach',
+    name: "Kyle's Bach",
+    isPublic: true,
+    userId: 'u3',
+    userDisplayName: 'Kyle',
+    createdAtMs: 3,
+    clips: [
+      {
+        id: 'legacy-1',
+        slot: 1,
+        url: 'https://www.youtube.com/watch?v=CD-E-LDc384',
+        start: 0,
+        end: 60,
+        videoId: 'CD-E-LDc384',
+      },
+    ],
+  },
+];
+
 describe('catalog clip search filtering', () => {
   it('flattens public hour clips and filters by title, channel, or hour name', () => {
     const hits = flattenCatalogClips(hours);
@@ -63,5 +90,24 @@ describe('catalog clip search filtering', () => {
     expect(filterCatalogClips(hits, 'rick').length).toBeGreaterThanOrEqual(2);
     expect(filterCatalogClips(hits, 'missing-query')).toEqual([]);
     expect(filterCatalogClips(hits, '  ')).toHaveLength(3);
+  });
+
+  it('hydrates missing Firestore titles so song-name search works on legacy hours', () => {
+    const hits = flattenCatalogClips(legacyHours);
+    expect(hits[0].needsMeta).toBe(true);
+    expect(hits[0].title).toBe('');
+    expect(filterCatalogClips(hits, 'Metallica')).toEqual([]);
+    expect(catalogHitsNeedingMeta(hits)).toEqual(['CD-E-LDc384']);
+
+    const hydrated = applyCatalogClipMeta(hits, 'CD-E-LDc384', {
+      title: 'Metallica - Enter Sandman',
+      channel: 'Metallica',
+    });
+    expect(hydrated[0].title).toBe('Metallica - Enter Sandman');
+    expect(hydrated[0].channel).toBe('Metallica');
+    expect(hydrated[0].needsMeta).toBe(false);
+    expect(filterCatalogClips(hydrated, 'Metallica').map((hit) => hit.videoId)).toEqual(['CD-E-LDc384']);
+    expect(filterCatalogClips(hydrated, 'Sandman')).toHaveLength(1);
+    expect(catalogClipThumbnailUrl('CD-E-LDc384')).toBe('https://i.ytimg.com/vi/CD-E-LDc384/mqdefault.jpg');
   });
 });
