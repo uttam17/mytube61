@@ -7,6 +7,12 @@ export function SiteFooter() {
         © 2026 MYTUBE61 · 21+ OR LOCAL LEGAL DRINKING AGE
       </div>
       <nav className="flex flex-wrap justify-center gap-6 text-[10px] font-mono text-text-muted uppercase tracking-widest">
+        <Link href="/power-hours" className="hover:text-primary transition-colors">
+          Power Hours
+        </Link>
+        <Link href="/rules" className="hover:text-primary transition-colors">
+          Rules
+        </Link>
         <Link href="/terms" className="hover:text-primary transition-colors">
           Terms
         </Link>

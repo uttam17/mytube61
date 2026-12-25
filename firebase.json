@@ -45,6 +45,54 @@
         "destination": "/responsible-drinking.html"
       },
       {
+        "source": "/rules",
+        "destination": "/rules.html"
+      },
+      {
+        "source": "/power-hours",
+        "destination": "/power-hours.html"
+      },
+      {
+        "source": "/power-hours/90s",
+        "destination": "/power-hours/90s.html"
+      },
+      {
+        "source": "/power-hours/2000s",
+        "destination": "/power-hours/2000s.html"
+      },
+      {
+        "source": "/power-hours/2010s",
+        "destination": "/power-hours/2010s.html"
+      },
+      {
+        "source": "/power-hours/80s",
+        "destination": "/power-hours/80s.html"
+      },
+      {
+        "source": "/power-hours/hip-hop",
+        "destination": "/power-hours/hip-hop.html"
+      },
+      {
+        "source": "/power-hours/pop",
+        "destination": "/power-hours/pop.html"
+      },
+      {
+        "source": "/power-hours/rock",
+        "destination": "/power-hours/rock.html"
+      },
+      {
+        "source": "/power-hours/country",
+        "destination": "/power-hours/country.html"
+      },
+      {
+        "source": "/power-hours/edm",
+        "destination": "/power-hours/edm.html"
+      },
+      {
+        "source": "/power-hours/party-classics",
+        "destination": "/power-hours/party-classics.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

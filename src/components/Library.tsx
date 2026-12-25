@@ -14,11 +14,12 @@ import { getCatalogImageUrl } from '@/lib/catalogImage';
 import { SafeImage } from '@/components/SafeImage';
 import type { Clip } from '@/store/usePowerHourStore';
 import {
-  fetchPublicCatalog,
+  fetchMergedPublicCatalog,
   PUBLIC_CATALOG_PAGE_SIZE,
   readCachedPublicCatalog,
   type CatalogPowerHour,
 } from '@/lib/publicCatalog';
+import { getSeededCatalogHours } from '@/data/seededHours';
 import { logAnalyticsEvent } from '@/lib/analytics';
 
 interface SavedPowerHour {
@@ -31,6 +32,8 @@ interface SavedPowerHour {
   createdAtMs: number | null;
   thumbnailUrl?: string;
   status?: 'draft' | 'saved';
+  categories?: string[];
+  seeded?: boolean;
 }
 
 function toSavedPowerHour(item: CatalogPowerHour): SavedPowerHour {
@@ -134,16 +137,20 @@ export function Library() {
       };
     }
 
-    fetchPublicCatalog(catalogPageSize)
+    fetchMergedPublicCatalog(catalogPageSize)
       .then((items) => {
         if (cancelled) return;
         setSavedItems(items.map(toSavedPowerHour));
-        setHasMorePublic(items.length >= catalogPageSize);
+        const liveCount = items.filter((item) => !item.seeded).length;
+        setHasMorePublic(liveCount >= catalogPageSize);
         setLoading(false);
       })
       .catch((error) => {
         console.error('Firestore error:', error);
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setSavedItems(getSeededCatalogHours());
+          setLoading(false);
+        }
       });
 
     return () => {
@@ -288,6 +295,8 @@ export function Library() {
                       <div className="absolute bottom-2 left-2 flex items-center gap-1.5 z-10">
                         {item.status === 'draft' ? (
                           <div className="bg-yellow-500/80 text-black px-1.5 py-0.5 rounded text-[8px] font-black tracking-tighter">DRAFT</div>
+                        ) : item.seeded ? (
+                          <div className="bg-primary/90 text-black px-1.5 py-0.5 rounded text-[8px] font-black tracking-tighter">CURATED</div>
                         ) : item.isPublic ? (
                           <div className="bg-green-500/80 text-black px-1.5 py-0.5 rounded text-[8px] font-black tracking-tighter">PUBLIC</div>
                         ) : (
@@ -307,7 +316,7 @@ export function Library() {
                         <Share2 size={14} />
                       </button>
 
-                      {(user?.uid === item.userId || (!user && item.userId === 'anonymous')) && (
+                      {!item.seeded && (user?.uid === item.userId || (!user && item.userId === 'anonymous')) && (
                         <>
                           <button
                             onClick={(e) => {

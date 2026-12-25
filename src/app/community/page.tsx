@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { AuthMenu } from '@/components/AuthMenu';
 import { SafeImage } from '@/components/SafeImage';
 import { SiteFooter } from '@/components/SiteFooter';
+import { CommunityCatalog } from '@/components/CommunityCatalog';
 
 interface CommunityUser {
   id: string;
@@ -60,6 +61,8 @@ export default function CommunityPage() {
           <nav className="hidden lg:flex items-center gap-8 text-[11px] font-mono tracking-widest text-text-muted uppercase">
             <Link href="/" className="hover:text-primary transition-colors">LIBRARY</Link>
             <Link href="/community" className="text-primary border-b border-primary pb-1">COMMUNITY</Link>
+            <Link href="/power-hours" className="hover:text-primary transition-colors">POWER HOURS</Link>
+            <Link href="/rules" className="hover:text-primary transition-colors">RULES</Link>
           </nav>
           <AuthMenu />
         </div>
@@ -67,6 +70,8 @@ export default function CommunityPage() {
       <nav className="lg:hidden flex items-center justify-center gap-6 px-4 py-1 bg-surface-dark border-b border-surface-light text-[10px] font-mono tracking-widest uppercase text-text-muted">
         <Link href="/" className="min-h-11 px-3 inline-flex items-center hover:text-primary">Library</Link>
         <Link href="/community" className="min-h-11 px-3 inline-flex items-center text-primary">Community</Link>
+        <Link href="/power-hours" className="min-h-11 px-3 inline-flex items-center hover:text-primary">Hours</Link>
+        <Link href="/rules" className="min-h-11 px-3 inline-flex items-center hover:text-primary">Rules</Link>
       </nav>
 
       <main className="max-w-7xl mx-auto w-full p-4 md:p-12 pb-[max(2rem,env(safe-area-inset-bottom))]">
@@ -78,6 +83,8 @@ export default function CommunityPage() {
             Connect with creators across the globe. Explore public sessions, find inspiration, and see who is pushing the limits of the 61-clip challenge.
           </p>
         </div>
+
+        <CommunityCatalog />
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20">

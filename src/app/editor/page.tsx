@@ -37,6 +37,7 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { logAnalyticsEvent } from '@/lib/analytics';
+import { getSeededHour, isSeededHourId } from '@/data/seededHours';
 import Link from 'next/link';
 import { Upload, Trash2, Image as ImageIcon, Users, X } from 'lucide-react';
 
@@ -70,7 +71,8 @@ function EditorContent() {
   const openedRef = useRef<string | null>(null);
 
   const isCollaborator = collaborators.includes(user?.uid || '') || collaboratorEmails.includes(user?.email?.toLowerCase() || '');
-  const canEdit = !phId || (!!user && ((user.uid === ownerId) || ownerId === 'anonymous' || isCollaborator));
+  const isSeeded = isSeededHourId(phId);
+  const canEdit = !isSeeded && (!phId || (!!user && ((user.uid === ownerId) || ownerId === 'anonymous' || isCollaborator)));
 
   useEffect(() => {
     setCanEdit(Boolean(canEdit && (user || !phId)));
@@ -78,6 +80,23 @@ function EditorContent() {
 
   useEffect(() => {
     if (!phId) return;
+
+    const seeded = getSeededHour(phId);
+    if (seeded) {
+      loadPowerHour(seeded.clips);
+      const timer = window.setTimeout(() => {
+        setPowerHourName(seeded.name);
+        setThumbnailUrl(seeded.thumbnailUrl || '');
+        setIsPublic(true);
+        setOwnerId(seeded.userId);
+        setLoadError(null);
+      }, 0);
+      if (openedRef.current !== phId) {
+        openedRef.current = phId;
+        void logAnalyticsEvent('power_hour_open', { hour_id: phId, source: 'editor_seeded' });
+      }
+      return () => window.clearTimeout(timer);
+    }
 
     const docRef = doc(db, 'powerhours', phId);
     const unsubscribe = onSnapshot(docRef, (docSnap) => {
@@ -159,7 +178,7 @@ function EditorContent() {
   }, [phId, user, ownerId]);
 
   useEffect(() => {
-    if (!phId || !canEdit || clips.every((clip) => clip.url === '')) return;
+    if (!phId || isSeeded || !canEdit || clips.every((clip) => clip.url === '')) return;
 
     const autoSave = async () => {
       try {
@@ -177,7 +196,7 @@ function EditorContent() {
 
     const timeout = setTimeout(autoSave, 2000);
     return () => clearTimeout(timeout);
-  }, [clips, phId, canEdit]);
+  }, [clips, phId, canEdit, isSeeded]);
 
   const handleThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

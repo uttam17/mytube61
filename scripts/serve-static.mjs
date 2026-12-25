@@ -28,6 +28,12 @@ function mapPath(urlPath) {
   if (clean === '/terms' || clean === '/terms/') return '/terms.html';
   if (clean === '/privacy' || clean === '/privacy/') return '/privacy.html';
   if (clean === '/responsible-drinking' || clean === '/responsible-drinking/') return '/responsible-drinking.html';
+  if (clean === '/rules' || clean === '/rules/') return '/rules.html';
+  if (clean === '/power-hours' || clean === '/power-hours/') return '/power-hours.html';
+  if (clean.startsWith('/power-hours/')) {
+    const slug = clean.replace(/\/$/, '').slice('/power-hours/'.length);
+    if (slug && !slug.includes('/')) return `/power-hours/${slug}.html`;
+  }
   if (clean === '/robots.txt') return '/robots.txt';
   if (clean === '/sitemap.xml') return '/sitemap.xml';
   if (clean === '/' || clean === '') return '/index.html';

@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "qa:preview": "node tests/e2e/qa-preview.mjs"
+    "qa:preview": "node tests/e2e/qa-preview.mjs",
+    "validate:seeded": "node scripts/validate-seeded-hours.mjs"
   },
   "dependencies": {
     "@types/youtube": "^0.2.0",
