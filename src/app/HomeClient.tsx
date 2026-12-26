@@ -66,6 +66,8 @@ export function HomeClient() {
               {!user ? 'LOGIN TO CREATE' : 'CREATE NEW'}
             </button>
             <Link href="/community" className="hover:text-primary transition-colors">COMMUNITY</Link>
+            <Link href="/power-hours" className="hover:text-primary transition-colors">POWER HOURS</Link>
+            <Link href="/rules" className="hover:text-primary transition-colors">RULES</Link>
           </nav>
 
           <div className="hidden md:block h-8 w-[1px] bg-surface-light mx-2" />

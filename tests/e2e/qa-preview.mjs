@@ -100,12 +100,80 @@ async function firstPublicHourId(page) {
   return null;
 }
 
+async function checkSeoAndRules(page, viewportName) {
+  await page.goto(`${previewUrl}/power-hours`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: /power hours by/i }).waitFor({ timeout: 15000 });
+  const allHourCount = await page.locator('[data-testid="power-hours-grid"] a[href*="/hour?id=seed-"]').count();
+  if (allHourCount === 0) {
+    fail(`${viewportName} /power-hours is missing curated hour tracklist links`);
+  } else {
+    pass(`${viewportName} /power-hours lists curated hours`);
+  }
+  const ninetiesChip = page.getByTestId('power-hours-filter-chips').getByRole('link', { name: /^90s$/i });
+  if ((await ninetiesChip.getAttribute('href')) !== '/power-hours/90s') {
+    fail(`${viewportName} /power-hours 90s chip is missing a crawlable href`);
+  }
+  await page.evaluate(() => {
+    window.__powerHoursFilterMarker = 'in-place';
+  });
+  await ninetiesChip.click();
+  await page.getByTestId('power-hours-filter-count').waitFor({ timeout: 5000 });
+  const filteredCount = await page.locator('[data-testid="power-hours-grid"] a[href*="/hour?id=seed-"]').count();
+  const stayedInPlace = await page.evaluate(() => window.__powerHoursFilterMarker === 'in-place');
+  const stillOnIndex = new URL(page.url()).pathname.replace(/\/$/, '') === '/power-hours';
+  if (!stayedInPlace || !stillOnIndex) {
+    fail(`${viewportName} /power-hours 90s chip caused a full navigation instead of filtering in place`);
+  } else if (filteredCount === 0 || filteredCount >= allHourCount) {
+    fail(`${viewportName} /power-hours 90s chip did not narrow the hour grid (${filteredCount} of ${allHourCount})`);
+  } else {
+    pass(`${viewportName} /power-hours 90s chip filters hours in place`);
+  }
+  await page.getByTestId('power-hours-filter-chips').getByRole('link', { name: /^all$/i }).click();
+  const restoredCount = await page.locator('[data-testid="power-hours-grid"] a[href*="/hour?id=seed-"]').count();
+  if (restoredCount !== allHourCount) {
+    fail(`${viewportName} /power-hours All chip did not restore the full catalog (${restoredCount} vs ${allHourCount})`);
+  } else {
+    pass(`${viewportName} /power-hours All chip restores every curated hour`);
+  }
+  await assertNoHorizontalOverflow(page, `${viewportName} /power-hours`);
+
+  await page.goto(`${previewUrl}/power-hours/90s`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: /90s power hours/i }).waitFor({ timeout: 15000 });
+  if ((await page.getByRole('link', { name: /^play$/i }).count()) === 0) {
+    fail(`${viewportName} /power-hours/90s is missing Play links`);
+  } else {
+    pass(`${viewportName} /power-hours/90s shows Play and Tracklist actions`);
+  }
+  await assertNoHorizontalOverflow(page, `${viewportName} /power-hours/90s`);
+
+  await page.goto(`${previewUrl}/rules`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'POWER HOUR RULES.', exact: true }).waitFor({ timeout: 15000 });
+  await page.getByTestId('drink-calculator').waitFor({ timeout: 10000 });
+  const totalOz = await page.getByTestId('calc-total-oz').innerText();
+  if (!totalOz.trim()) fail(`${viewportName} /rules drink calculator did not render a total`);
+  else pass(`${viewportName} /rules shows rules and drink calculator`);
+  await assertNoHorizontalOverflow(page, `${viewportName} /rules`);
+
+  await page.goto(`${previewUrl}/community`, { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('community-filter-pills').waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: /^90s$/i }).click();
+  if ((await page.locator('[data-testid="community-catalog"] a[href*="/hour?id=seed-"]').count()) === 0) {
+    fail(`${viewportName} /community 90s filter hid every curated hour`);
+  } else {
+    pass(`${viewportName} /community filter pills show curated hours`);
+  }
+  await assertNoHorizontalOverflow(page, `${viewportName} /community`);
+}
+
 async function checkStaticRoutes(page) {
   const routes = [
     '/community',
     '/terms',
     '/privacy',
     '/responsible-drinking',
+    '/rules',
+    '/power-hours',
+    '/power-hours/90s',
     '/robots.txt',
     '/sitemap.xml',
     '/og-image.png',
@@ -316,8 +384,12 @@ try {
   for (const viewport of viewports) {
     const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
     await checkHome(page, viewport.name);
+    await checkSeoAndRules(page, viewport.name);
     await assertEditorToolsInViewport(page, viewport.name);
-    if (hourId) {
+    const seededHourId = 'seed-90s-hits';
+    await checkHour(page, seededHourId, viewport.name);
+    await checkEditor(page, seededHourId, viewport.name);
+    if (hourId && hourId !== seededHourId) {
       await checkHour(page, hourId, viewport.name);
       await checkEditor(page, hourId, viewport.name);
     }

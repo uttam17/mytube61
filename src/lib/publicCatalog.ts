@@ -1,5 +1,7 @@
 import { collection, getDocs, limit, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { mergeCatalogHours } from '@/lib/catalogMerge';
+import { getSeededCatalogHours } from '@/data/seededHours';
 import type { Clip } from '@/store/usePowerHourStore';
 
 export const PUBLIC_CATALOG_PAGE_SIZE = 12;
@@ -15,6 +17,9 @@ export interface CatalogPowerHour {
   createdAtMs: number | null;
   thumbnailUrl?: string;
   status?: 'draft' | 'saved';
+  categories?: string[];
+  blurb?: string;
+  seeded?: boolean;
 }
 
 interface CatalogCachePayload {
@@ -49,13 +54,14 @@ function writeSessionCache(payload: CatalogCachePayload) {
 }
 
 export function readCachedPublicCatalog(): CatalogPowerHour[] | null {
-  if (memoryCache?.items.length) return memoryCache.items;
+  const seeded = getSeededCatalogHours();
+  if (memoryCache?.items.length) return mergeCatalogHours(seeded, memoryCache.items);
   const session = readSessionCache();
   if (session?.items.length) {
     memoryCache = session;
-    return session.items;
+    return mergeCatalogHours(seeded, session.items);
   }
-  return null;
+  return seeded.length ? seeded : null;
 }
 
 function toCreatedAtMs(value: unknown): number | null {
@@ -122,5 +128,14 @@ export async function fetchPublicCatalog(pageSize = PUBLIC_CATALOG_PAGE_SIZE): P
     pageSize,
   });
 
-  return items;
+  return mergeCatalogHours(getSeededCatalogHours(), items);
+}
+
+export async function fetchMergedPublicCatalog(pageSize = PUBLIC_CATALOG_PAGE_SIZE): Promise<CatalogPowerHour[]> {
+  try {
+    return await fetchPublicCatalog(pageSize);
+  } catch (error) {
+    console.error('Public catalog fetch failed; showing seeded hours.', error);
+    return getSeededCatalogHours();
+  }
 }

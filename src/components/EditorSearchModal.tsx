@@ -10,7 +10,8 @@ import {
   flattenCatalogClips,
   type CatalogClipHit,
 } from '@/lib/clipSearch';
-import { fetchPublicCatalog, PUBLIC_CATALOG_SEARCH_SIZE, readCachedPublicCatalog } from '@/lib/publicCatalog';
+import { fetchMergedPublicCatalog, PUBLIC_CATALOG_SEARCH_SIZE, readCachedPublicCatalog } from '@/lib/publicCatalog';
+import { getSeededCatalogHours } from '@/data/seededHours';
 import { nextOpenSlotIndex, placeClipInSlot } from '@/lib/slotFill';
 import { fetchYoutubeMeta } from '@/lib/youtubeMeta';
 import { getYoutubeApiKey, searchYoutubeVideos, youtubeSearchUrl, type YoutubeSearchHit } from '@/lib/youtubeDataApi';
@@ -26,7 +27,7 @@ interface EditorSearchModalProps {
 export function EditorSearchModal({ open, onClose }: EditorSearchModalProps) {
   const { clips, activeSlotIndex, setClips, setActiveSlot } = usePowerHourStore();
   const [query, setQuery] = useState('');
-  const [catalogHits, setCatalogHits] = useState<CatalogClipHit[]>(() => flattenCatalogClips(readCachedPublicCatalog() || []));
+  const [catalogHits, setCatalogHits] = useState<CatalogClipHit[]>(() => flattenCatalogClips(readCachedPublicCatalog() || getSeededCatalogHours()));
   const [youtubeResult, setYoutubeResult] = useState<{ query: string; hits: YoutubeSearchHit[] }>({ query: '', hits: [] });
   const [loadingCatalog, setLoadingCatalog] = useState(() => !(readCachedPublicCatalog()?.length));
   const [loadingYoutube, setLoadingYoutube] = useState(false);
@@ -38,7 +39,7 @@ export function EditorSearchModal({ open, onClose }: EditorSearchModalProps) {
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    void fetchPublicCatalog(PUBLIC_CATALOG_SEARCH_SIZE)
+    void fetchMergedPublicCatalog(PUBLIC_CATALOG_SEARCH_SIZE)
       .then((hours) => {
         if (!cancelled) {
           setCatalogHits(flattenCatalogClips(hours));
@@ -47,7 +48,8 @@ export function EditorSearchModal({ open, onClose }: EditorSearchModalProps) {
       })
       .catch(() => {
         if (!cancelled) {
-          setError('Could not load public MyTube61 clips.');
+          setCatalogHits(flattenCatalogClips(getSeededCatalogHours()));
+          setError(null);
           setLoadingCatalog(false);
         }
       });
@@ -130,7 +132,7 @@ export function EditorSearchModal({ open, onClose }: EditorSearchModalProps) {
         />
 
         <section className="flex flex-col gap-2 min-w-0">
-          <h3 className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Public MyTube61 clips</h3>
+          <h3 className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Curated + public MyTube61 clips</h3>
           {loadingCatalog && <p className="text-[11px] font-mono text-text-muted">Loading verified clips…</p>}
           {!loadingCatalog && filteredCatalog.length === 0 && (
             <p className="text-[11px] font-mono text-text-muted">No matching public clips yet.</p>

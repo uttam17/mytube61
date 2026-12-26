@@ -10,6 +10,7 @@ Every layout bug or QA gap found on a preview should be added here so the next s
 npm test
 npm run lint
 npm run build
+npm run validate:seeded
 ```
 
 All three commands must finish with zero errors and zero warnings.
@@ -25,6 +26,11 @@ All three commands must finish with zero errors and zero warnings.
 - Catalog clip search filtering by title, channel, and hour name
 - Catalog search hydrates missing Firestore titles/channels and exposes YouTube thumbnails
 - Bulk paste counts a plain invalid line such as `not a youtube link` as 1 invalid entry while still extracting multiple URLs on one line
+- Seeded catalog integrity: 30+ hours, unique IDs, 11-character YouTube IDs, real titles/channels, valid category slugs, and no empty hours
+- Seeded + Firestore catalog merging without duplicate IDs
+- Drink calculator math for players × duration × oz per sip
+- Category slug lookup and `/power-hours/[slug]` filtering
+- Power hour filter chips keep crawlable `/power-hours/<slug>` hrefs, filter by category, and reset with **All**
 
 ## 2. Preview URL checks
 
@@ -34,7 +40,7 @@ Point the Playwright script at any live or preview origin:
 PREVIEW_URL=https://your-preview-host.example npm run qa:preview
 ```
 
-Optional: `HOUR_ID=<publicHourId>` if the home catalog is empty. The script still waits for Firestore catalog hydration on `/` before looking for public hour links, unless `HOUR_ID` is set.
+Optional: `HOUR_ID=<publicHourId>` if you also want a Firestore hour checked. The home catalog now includes curated seeded hours even when Firestore is empty.
 
 The script checks mobile `390x844` and desktop `1280x800`:
 
@@ -53,7 +59,13 @@ The script checks mobile `390x844` and desktop `1280x800`:
 - Stop must clear **POWER HOUR ACTIVE** and dismiss any **Tap to Start Power Hour** overlay
 - Play/Pause is a pass only if **Pause** appears. If YouTube shows a datacenter bot check such as “Sign in to confirm you’re not a bot”, log that as **BLOCKED** rather than a silent pass
 - No horizontal overflow or clipped off-screen controls
-- `/community`, `/terms`, `/privacy`, `/responsible-drinking`, `/robots.txt`, `/sitemap.xml`, and `/og-image.png` load
+- `/community` shows curated hours and decade/genre filter pills; tapping **90s** still lists matching hours
+- `/power-hours` lists the curated catalog with Play and Tracklist links
+- `/power-hours` category chips keep real `/power-hours/<slug>` hrefs; clicking **90s** narrows the hour grid in place without a full reload, and **All** restores every curated hour
+- `/power-hours/90s` (and the other category slugs) show unique intros, matching hours, the same in-place chips, and cross-links to `/rules`
+- `/rules` shows standard / MyTube61 / Century Club variants, FAQ copy, responsible-drinking link, and a working drink calculator
+- Seeded `/hour?id=seed-90s-hits` shows real titles, channels, `mqdefault` thumbnails, Share, Copy Link, and Play
+- `/community`, `/terms`, `/privacy`, `/responsible-drinking`, `/rules`, `/power-hours`, `/robots.txt`, `/sitemap.xml`, and `/og-image.png` load
 
 ## 3. Manual iPhone Safari pass
 

@@ -21,6 +21,7 @@ import {
   type YoutubeMeta,
 } from '@/lib/youtubeMeta';
 import type { Clip } from '@/store/usePowerHourStore';
+import { getSeededHour } from '@/data/seededHours';
 
 interface PublicHour {
   id: string;
@@ -71,6 +72,24 @@ export function HourClient() {
     let cancelled = false;
 
     const loadHour = async () => {
+      const seeded = getSeededHour(hourId);
+      if (seeded) {
+        const nextHour: PublicHour = {
+          id: seeded.id,
+          name: seeded.name,
+          userDisplayName: seeded.userDisplayName,
+          thumbnailUrl: seeded.thumbnailUrl,
+          clips: seeded.clips,
+          isPublic: true,
+        };
+        setHour(nextHour);
+        setError(null);
+        setLoading(false);
+        document.title = `${nextHour.name} · MyTube61`;
+        void logAnalyticsEvent('power_hour_open', { hour_id: nextHour.id, source: 'hour_page_seeded' });
+        return;
+      }
+
       try {
         const snap = await getDoc(doc(db, 'powerhours', hourId));
         if (cancelled) return;
@@ -215,6 +234,8 @@ export function HourClient() {
         <nav className="hidden md:flex items-center gap-8 ml-10 text-[11px] font-mono tracking-widest text-text-muted uppercase">
           <Link href="/" className="hover:text-primary transition-colors">Library</Link>
           <Link href="/community" className="hover:text-primary transition-colors">Community</Link>
+          <Link href="/power-hours" className="hover:text-primary transition-colors">Power Hours</Link>
+          <Link href="/rules" className="hover:text-primary transition-colors">Rules</Link>
         </nav>
         <div className="ml-auto">
           <AuthMenu />
@@ -223,6 +244,8 @@ export function HourClient() {
       <nav className="md:hidden flex items-center justify-center gap-6 px-4 py-1 bg-surface-dark border-b border-surface-light text-[10px] font-mono tracking-widest uppercase text-text-muted">
         <Link href="/" className="min-h-11 px-3 inline-flex items-center hover:text-primary">Library</Link>
         <Link href="/community" className="min-h-11 px-3 inline-flex items-center hover:text-primary">Community</Link>
+        <Link href="/power-hours" className="min-h-11 px-3 inline-flex items-center hover:text-primary">Hours</Link>
+        <Link href="/rules" className="min-h-11 px-3 inline-flex items-center hover:text-primary">Rules</Link>
       </nav>
 
       <main className="flex-1 max-w-5xl mx-auto w-full min-w-0 px-4 md:px-6 py-8 md:py-10 pb-[max(2rem,env(safe-area-inset-bottom))]">
