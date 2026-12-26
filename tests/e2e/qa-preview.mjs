@@ -28,6 +28,81 @@ function blockedCheck(message) {
   console.log(`BLOCKED  ${message}`);
 }
 
+async function assertControlUnclipped(page, locator, label) {
+  await locator.scrollIntoViewIfNeeded();
+  const box = await locator.boundingBox();
+  if (!box || box.width < 1 || box.height < 1) {
+    fail(`${label} has no visible bounding box`);
+    return;
+  }
+
+  const clipped = await locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return 'zero-size';
+    let node = element.parentElement;
+    while (node) {
+      const style = window.getComputedStyle(node);
+      const clips = [style.overflow, style.overflowX, style.overflowY].some((value) => value === 'hidden' || value === 'clip');
+      if (clips) {
+        const parent = node.getBoundingClientRect();
+        if (
+          rect.bottom > parent.bottom + 1
+          || rect.top < parent.top - 1
+          || rect.right > parent.right + 1
+          || rect.left < parent.left - 1
+        ) {
+          return `clipped by ${node.getAttribute('data-testid') || node.className || node.tagName}`;
+        }
+      }
+      node = node.parentElement;
+    }
+    if (rect.bottom > window.innerHeight + 1 || rect.top < -1 || rect.right > window.innerWidth + 1 || rect.left < -1) {
+      return 'outside viewport';
+    }
+    return '';
+  });
+
+  if (clipped) {
+    fail(`${label} is clipped or unreachable (${clipped})`);
+    return;
+  }
+
+  try {
+    await locator.click({ trial: true });
+    pass(`${label} is visible, unclipped, and clickable`);
+  } catch (error) {
+    fail(`${label} is not clickable (${error instanceof Error ? error.message : 'unknown error'})`);
+  }
+}
+
+async function assertLyricsAndControlsVisible(page, label) {
+  const sipToggle = page.getByRole('button', { name: /show sip counter|hide sip counter/i });
+  if (!(await page.getByTestId('sip-counter-summary').isVisible().catch(() => false))) {
+    await sipToggle.click();
+  }
+  const lyricsToggle = page.getByRole('button', { name: /show lyrics|hide lyrics/i });
+  if (!(await page.getByTestId('lyrics-panel').isVisible().catch(() => false))) {
+    await lyricsToggle.click();
+  }
+  await page.getByTestId('lyrics-panel').waitFor({ timeout: 5000 });
+  await page.getByTestId('sip-counter-summary').waitFor({ timeout: 5000 });
+
+  const play = page.getByTestId('player-card').getByRole('button', { name: /^(Play|Pause)$/ });
+  await assertControlUnclipped(page, play, `${label} Play`);
+  await assertControlUnclipped(page, page.getByRole('button', { name: 'Previous clip' }), `${label} Prev`);
+  await assertControlUnclipped(page, page.getByRole('button', { name: 'Skip to next clip' }), `${label} Skip`);
+  await assertControlUnclipped(page, sipToggle, `${label} Sips`);
+  await assertControlUnclipped(page, lyricsToggle, `${label} Lyrics`);
+
+  const lyricsBox = await page.getByTestId('lyrics-scroll').boundingBox();
+  if (!lyricsBox || lyricsBox.height < 120) {
+    fail(`${label} lyrics scroll body height is ${lyricsBox ? Math.round(lyricsBox.height) : 0}px, expected >= 120px`);
+  } else {
+    pass(`${label} lyrics scroll body stays readable at ${Math.round(lyricsBox.height)}px`);
+  }
+  await assertNoHorizontalOverflow(page, label);
+}
+
 async function assertNoHorizontalOverflow(page, label) {
   const overflow = await page.evaluate(() => {
     const viewportWidth = window.innerWidth;
@@ -113,6 +188,7 @@ async function checkSeoAndRules(page, viewportName) {
   if ((await ninetiesChip.getAttribute('href')) !== '/power-hours/90s') {
     fail(`${viewportName} /power-hours 90s chip is missing a crawlable href`);
   }
+  await page.locator('[data-testid="power-hours-filter-chips"][data-hydrated="true"]').waitFor({ timeout: 15000 });
   await page.evaluate(() => {
     window.__powerHoursFilterMarker = 'in-place';
   });
@@ -279,7 +355,7 @@ async function assertEditorToolsInViewport(page, viewportName) {
   await page.goto(`${previewUrl}/editor`, { waitUntil: 'domcontentloaded' });
   await page.getByTestId('editor-tools').waitFor({ timeout: 20000 });
 
-  const labels = ['Bulk Add', 'Search', 'Check Clips'];
+  const labels = ['Bulk Add', 'Search', 'Check Clips', 'AI Builder'];
   for (const label of labels) {
     const button = page.getByRole('button', { name: new RegExp(label, 'i') });
     await button.waitFor({ timeout: 10000 });
@@ -310,6 +386,24 @@ async function assertEditorToolsInViewport(page, viewportName) {
   await page.getByRole('dialog', { name: /check clips/i }).waitFor({ timeout: 5000 });
   await page.keyboard.press('Escape');
   pass(`${viewportName} Check Clips panel opens and Escape closes it`);
+
+  await page.getByRole('button', { name: /ai builder/i }).click();
+  const aiDialog = page.getByRole('dialog', { name: /ai builder/i });
+  await aiDialog.waitFor({ timeout: 5000 });
+  const aiBox = await aiDialog.boundingBox();
+  if (!aiBox || aiBox.x < -1 || aiBox.x + aiBox.width > viewportWidth + 1) {
+    fail(`${viewportName} AI Builder modal is clipped or outside the viewport`);
+  } else {
+    pass(`${viewportName} AI Builder modal stays inside ${viewportWidth}px`);
+  }
+  await page.getByRole('button', { name: /generate power hour/i }).click();
+  await page.getByTestId('ai-builder-preview').waitFor({ timeout: 15000 });
+  const previewCount = await page.locator('[data-testid="ai-builder-preview"] li').count();
+  if (previewCount < 1) fail(`${viewportName} AI Builder preview had no tracks`);
+  else pass(`${viewportName} AI Builder generated a preview from a sample prompt`);
+  await page.keyboard.press('Escape');
+  await aiDialog.waitFor({ state: 'detached', timeout: 5000 });
+  pass(`${viewportName} AI Builder modal opens, generates, and Escape closes it`);
 
   await assertNoHorizontalOverflow(page, `${viewportName} /editor tools`);
 }
@@ -367,7 +461,35 @@ async function checkEditor(page, hourId, viewportName) {
   await page.getByRole('button', { name: 'Close AirPlay help' }).click();
   pass(`${viewportName} AirPlay tip opened and closed`);
 
+  const sipToggle = page.getByRole('button', { name: /show sip counter|hide sip counter/i });
+  if (!(await page.getByTestId('sip-counter-summary').isVisible().catch(() => false))) {
+    await sipToggle.click();
+  }
+  await page.getByTestId('sip-counter-summary').waitFor({ timeout: 5000 });
+  pass(`${viewportName} Beer Counter toggle shows the running sip total`);
+  await assertNoHorizontalOverflow(page, `${viewportName} player beer counter`);
+
+  const lyricsToggle = page.getByRole('button', { name: /show lyrics|hide lyrics/i });
+  await lyricsToggle.click();
+  await page.getByTestId('lyrics-panel').waitFor({ timeout: 5000 });
+  pass(`${viewportName} Lyrics panel opens`);
+  await assertLyricsAndControlsVisible(page, `${viewportName} ${page.viewportSize()?.width}x${page.viewportSize()?.height} Lyrics + Sips`);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('lyrics-panel').waitFor({ state: 'detached', timeout: 5000 });
+  pass(`${viewportName} Lyrics panel closes with Escape`);
+  if (await page.getByTestId('sip-counter-summary').isVisible().catch(() => false)) {
+    await sipToggle.click();
+  }
+
   await page.getByRole('button', { name: 'Toggle TV mode' }).click();
+  if (!(await page.getByTestId('sip-counter-summary').isVisible().catch(() => false))) {
+    await page.getByRole('button', { name: /show sip counter|hide sip counter/i }).click();
+  }
+  await page.getByTestId('sip-counter-summary').waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: /show lyrics|hide lyrics/i }).click();
+  await page.getByTestId('lyrics-panel').waitFor({ timeout: 5000 });
+  await assertNoHorizontalOverflow(page, `${viewportName} TV Mode beer counter and lyrics`);
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Exit TV' }).click();
   pass(`${viewportName} TV Mode entered and exited`);
 }
@@ -396,6 +518,17 @@ try {
     if (viewport.name === 'desktop') {
       await checkStaticRoutes(page);
     }
+    await page.close();
+  }
+
+  for (const extra of [
+    { name: 'desktop-720', width: 1280, height: 720 },
+    { name: 'desktop-1000', width: 1440, height: 1000 },
+  ]) {
+    const page = await browser.newPage({ viewport: { width: extra.width, height: extra.height } });
+    await page.goto(`${previewUrl}/editor?id=seed-90s-hits&play=1`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('player-card').getByRole('button', { name: /^(Play|Pause)$/ }).waitFor({ timeout: 20000 });
+    await assertLyricsAndControlsVisible(page, `${extra.name} ${extra.width}x${extra.height} Lyrics + Sips`);
     await page.close();
   }
 } finally {

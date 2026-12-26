@@ -22,7 +22,13 @@ export function PowerHoursCatalog({ initialFilter = 'all' }: { initialFilter?: s
 
   return (
     <section className="min-w-0" data-testid="power-hours-catalog">
-      <div className="flex flex-wrap gap-2 mb-4" data-testid="power-hours-filter-chips">
+      <div
+        ref={(node) => {
+          if (node) node.setAttribute('data-hydrated', 'true');
+        }}
+        className="flex flex-wrap gap-2 mb-4"
+        data-testid="power-hours-filter-chips"
+      >
         {POWER_HOUR_FILTER_CHIPS.map((chip) => {
           const active = filter === chip.slug;
           return (

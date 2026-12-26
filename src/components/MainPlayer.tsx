@@ -24,6 +24,8 @@ import {
 } from '@/lib/playback';
 import { loadAndPlayClip, pausePowerHourPlayer, playPowerHourPlayer } from '@/lib/playerCommands';
 import { releaseScreenWakeLock, requestScreenWakeLock } from '@/lib/wakeLock';
+import { LyricsPanel, LyricsToggle } from '@/components/LyricsPanel';
+import { SipCounter } from '@/components/SipCounter';
 
 const PLAYER_ALLOW = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
 
@@ -65,6 +67,7 @@ export function MainPlayer() {
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [showAirPlayTip, setShowAirPlayTip] = useState(false);
   const [needsTapToStart, setNeedsTapToStart] = useState(false);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
   const lastSoughtRef = useRef(-1);
   const loadedSlotRef = useRef(-1);
   const skipLockRef = useRef(false);
@@ -514,11 +517,17 @@ export function MainPlayer() {
   const stageClass = isTvMode || isFullscreen
     ? 'rounded-none border-none'
     : 'border border-surface-light rounded-md shadow-2xl';
+  const showStandardLyrics = lyricsOpen && !showDrinkScreen && !isTvMode;
 
   return (
     <div
       ref={containerRef}
-      className={`flex flex-col bg-surface-dark overflow-hidden relative transition-all duration-300 h-full ${stageClass}`}
+      className={`flex flex-col lg:flex-row gap-2 min-w-0 min-h-0 h-full ${isTvMode || isFullscreen ? '' : 'lg:items-stretch'}`}
+      data-testid="player-shell"
+    >
+    <div
+      className={`flex flex-col bg-surface-dark overflow-hidden relative transition-all duration-300 min-h-0 min-w-0 flex-1 ${stageClass}`}
+      data-testid="player-card"
     >
       {!isTvMode && (
         <div className="bg-surface border-b border-surface-light px-3 py-2 flex justify-between items-center gap-2 text-[10px] md:text-xs font-mono text-text-muted">
@@ -566,6 +575,7 @@ export function MainPlayer() {
         className={`relative bg-black flex items-center justify-center overflow-hidden ${
           isTvMode ? 'flex-1' : 'w-full aspect-video md:flex-1 md:aspect-auto'
         }`}
+        data-testid="player-video-stage"
       >
         {persistentVideoId ? (
           <YouTube
@@ -637,6 +647,17 @@ export function MainPlayer() {
           </div>
         )}
 
+        {isTvMode && (
+          <LyricsPanel
+            open={lyricsOpen && !showDrinkScreen}
+            title={clipTitle}
+            channel={currentClip?.channel}
+            currentTime={currentTime}
+            onClose={() => setLyricsOpen(false)}
+            layout="overlay"
+          />
+        )}
+
         {showDrinkScreen && (
           <div className="absolute inset-0 bg-black z-50 flex items-center justify-center">
             <h1 className="text-7xl md:text-[12rem] font-black text-white italic tracking-widest animate-pulse">DRINK</h1>
@@ -690,6 +711,11 @@ export function MainPlayer() {
             Space play/pause · ← → skip · F TV Mode
           </p>
         )}
+
+        <div className="flex flex-wrap items-start justify-between gap-2 mb-2 min-w-0" data-testid="player-extras">
+          <SipCounter clipIndex={displaySlotIndex} compact={isTvMode} />
+          <LyricsToggle open={lyricsOpen} onToggle={() => setLyricsOpen((open) => !open)} />
+        </div>
 
         <div className="flex items-center justify-center gap-2 md:gap-3">
           <button
@@ -752,6 +778,22 @@ export function MainPlayer() {
       </div>
 
       {player && <GlobalPlayerBridge player={player} />}
+    </div>
+    {showStandardLyrics && (
+      <div
+        className="w-full lg:w-80 shrink-0 min-w-0"
+        data-testid="lyrics-dock"
+      >
+        <LyricsPanel
+          open
+          title={clipTitle}
+          channel={currentClip?.channel}
+          currentTime={currentTime}
+          onClose={() => setLyricsOpen(false)}
+          layout="docked"
+        />
+      </div>
+    )}
     </div>
   );
 }

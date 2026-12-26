@@ -684,7 +684,7 @@ function EditorContent() {
       )}
 
       <main className={`
-        flex-1 flex flex-col gap-2 md:gap-4 overflow-y-auto md:overflow-hidden bg-[radial-gradient(ellipse_at_center,_var(--color-surface)_0%,_var(--color-background)_100%)]
+        flex-1 flex flex-col gap-2 md:gap-4 overflow-y-auto bg-[radial-gradient(ellipse_at_center,_var(--color-surface)_0%,_var(--color-background)_100%)]
         ${isFullscreen || isTvMode ? 'p-0' : 'p-2 md:p-4'}
       `}>
         <div className={`
@@ -693,7 +693,7 @@ function EditorContent() {
         `}>
           <div className={`
             w-full h-full transition-all duration-300
-            ${isFullscreen || isTvMode ? 'max-w-none' : 'max-w-5xl'}
+            ${isFullscreen || isTvMode ? 'max-w-none' : 'max-w-6xl'}
           `}>
             <MainPlayer />
           </div>
