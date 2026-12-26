@@ -31,6 +31,9 @@ All three commands must finish with zero errors and zero warnings.
 - Drink calculator math for players × duration × oz per sip
 - Category slug lookup and `/power-hours/[slug]` filtering
 - Power hour filter chips keep crawlable `/power-hours/<slug>` hrefs, filter by category, and reset with **All**
+- Sip/beer counter math, sip size presets (Light 0.5 oz, Standard 1 oz, Heavy 1.5 oz, Water / NA), and milestone callouts at clips 15, 30, 45, 60, and 61
+- YouTube title cleaner (`parseTrackForLyrics`) across common music video title formats
+- AI Builder local prompt scoring, deduplication, and 61-clip capping, plus Gemini JSON validation that rejects unknown or hallucinated video IDs
 
 ## 2. Preview URL checks
 
@@ -47,7 +50,10 @@ The script checks mobile `390x844` and desktop `1280x800`:
 - `/` loads the hero and public catalog after Firestore hour links appear
 - `/hour?id=...` shows tracklist titles, YouTube thumbnails, Share, and Copy Link
 - Mobile `/hour` at 390px: Play Power Hour, Share, Copy Link, and the share URL box must stay inside the viewport (`rect.right <= 390 + 1`). Do not rely on `documentElement.scrollWidth` alone — `overflow-x: hidden` can hide clipped controls
-- `/editor` (new session, edit mode) shows **Bulk Add**, **Search**, and **Check Clips**. At 390px and 1280px those triggers must stay inside the viewport. Each panel opens and Escape closes it
+- `/editor` (new session, edit mode) shows **Bulk Add**, **Search**, **Check Clips**, and **AI Builder**. At 390px and 1280px those triggers must stay inside the viewport. Each panel opens and Escape closes it
+- **AI Builder**: open the modal, generate a preview from a sample prompt such as `90s pop sing-alongs`, confirm real titles and thumbnails, confirm the mode badge reads **Local Verified Catalog** or **Gemini**, then Escape-close. The modal must stay inside the viewport at 390px and 1280px. Apply with **Fill empty slots** or **Replace from clip #1**
+- Player **Sips** / Beer Counter toggle works in standard view and TV Mode, shows running sips and beer equivalents, and does not crowd or clip mobile controls
+- Player **Lyrics** toggle works in standard view and TV Mode, closes with Escape or toggling off, never blocks Play/Skip, and does not overflow at 390px. Missing lyrics show “No lyrics found for this clip”
 - Bulk Paste: paste mixed YouTube URLs/IDs, confirm parsed / duplicate / invalid counts, then Fill empty slots vs Replace from clip #1
 - Playlist Import: with `NEXT_PUBLIC_YOUTUBE_API_KEY` set, preview a `list=` URL and apply up to 61 items. Without a key, confirm the friendly note and **Switch to Bulk Paste**
 - Clip Search: catalog search works with no API key and can Add a public-hour clip to the selected empty slot or next open slot. YouTube Search appears only when the API key is set; otherwise **Open YouTube Search** is offered
@@ -61,7 +67,7 @@ The script checks mobile `390x844` and desktop `1280x800`:
 - No horizontal overflow or clipped off-screen controls
 - `/community` shows curated hours and decade/genre filter pills; tapping **90s** still lists matching hours
 - `/power-hours` lists the curated catalog with Play and Tracklist links
-- `/power-hours` category chips keep real `/power-hours/<slug>` hrefs; clicking **90s** narrows the hour grid in place without a full reload, and **All** restores every curated hour
+- `/power-hours` category chips keep real `/power-hours/<slug>` hrefs; wait until the chips are hydrated (`data-hydrated="true"`) before clicking **90s**, then confirm the hour grid narrows in place without a full reload, and **All** restores every curated hour
 - `/power-hours/90s` (and the other category slugs) show unique intros, matching hours, the same in-place chips, and cross-links to `/rules`
 - `/rules` shows standard / MyTube61 / Century Club variants, FAQ copy, responsible-drinking link, and a working drink calculator
 - Seeded `/hour?id=seed-90s-hits` shows real titles, channels, `mqdefault` thumbnails, Share, Copy Link, and Play
@@ -78,7 +84,9 @@ On a real iPhone:
 3. If autoplay is blocked, tap **Tap to Start Power Hour**.
 4. Confirm Play becomes Pause, the countdown moves, Skip/Prev work, and Stop actually pauses audio.
 5. Open the AirPlay tip, close it with `×`, then enter and exit TV Mode.
-6. Confirm the phone does not dim during playback.
+6. Toggle **Sips** and **Lyrics** in standard view and TV Mode. Confirm the counter and lyrics panel stay usable at phone width and Escape closes lyrics.
+7. Confirm the phone does not dim during playback.
+8. In the editor, open **AI Builder**, generate a preview, and apply it if you are signed in to edit.
 
 ## 4. Share criteria
 

@@ -24,6 +24,8 @@ import {
 } from '@/lib/playback';
 import { loadAndPlayClip, pausePowerHourPlayer, playPowerHourPlayer } from '@/lib/playerCommands';
 import { releaseScreenWakeLock, requestScreenWakeLock } from '@/lib/wakeLock';
+import { LyricsPanel, LyricsToggle } from '@/components/LyricsPanel';
+import { SipCounter } from '@/components/SipCounter';
 
 const PLAYER_ALLOW = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
 
@@ -65,6 +67,7 @@ export function MainPlayer() {
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [showAirPlayTip, setShowAirPlayTip] = useState(false);
   const [needsTapToStart, setNeedsTapToStart] = useState(false);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
   const lastSoughtRef = useRef(-1);
   const loadedSlotRef = useRef(-1);
   const skipLockRef = useRef(false);
@@ -637,6 +640,14 @@ export function MainPlayer() {
           </div>
         )}
 
+        <LyricsPanel
+          open={lyricsOpen && !showDrinkScreen}
+          title={clipTitle}
+          channel={currentClip?.channel}
+          currentTime={currentTime}
+          onClose={() => setLyricsOpen(false)}
+        />
+
         {showDrinkScreen && (
           <div className="absolute inset-0 bg-black z-50 flex items-center justify-center">
             <h1 className="text-7xl md:text-[12rem] font-black text-white italic tracking-widest animate-pulse">DRINK</h1>
@@ -690,6 +701,11 @@ export function MainPlayer() {
             Space play/pause · ← → skip · F TV Mode
           </p>
         )}
+
+        <div className="flex flex-wrap items-start justify-between gap-2 mb-2 min-w-0" data-testid="player-extras">
+          <SipCounter clipIndex={displaySlotIndex} compact={isTvMode} />
+          <LyricsToggle open={lyricsOpen} onToggle={() => setLyricsOpen((open) => !open)} />
+        </div>
 
         <div className="flex items-center justify-center gap-2 md:gap-3">
           <button

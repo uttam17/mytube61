@@ -113,6 +113,7 @@ async function checkSeoAndRules(page, viewportName) {
   if ((await ninetiesChip.getAttribute('href')) !== '/power-hours/90s') {
     fail(`${viewportName} /power-hours 90s chip is missing a crawlable href`);
   }
+  await page.locator('[data-testid="power-hours-filter-chips"][data-hydrated="true"]').waitFor({ timeout: 15000 });
   await page.evaluate(() => {
     window.__powerHoursFilterMarker = 'in-place';
   });
@@ -279,7 +280,7 @@ async function assertEditorToolsInViewport(page, viewportName) {
   await page.goto(`${previewUrl}/editor`, { waitUntil: 'domcontentloaded' });
   await page.getByTestId('editor-tools').waitFor({ timeout: 20000 });
 
-  const labels = ['Bulk Add', 'Search', 'Check Clips'];
+  const labels = ['Bulk Add', 'Search', 'Check Clips', 'AI Builder'];
   for (const label of labels) {
     const button = page.getByRole('button', { name: new RegExp(label, 'i') });
     await button.waitFor({ timeout: 10000 });
@@ -310,6 +311,24 @@ async function assertEditorToolsInViewport(page, viewportName) {
   await page.getByRole('dialog', { name: /check clips/i }).waitFor({ timeout: 5000 });
   await page.keyboard.press('Escape');
   pass(`${viewportName} Check Clips panel opens and Escape closes it`);
+
+  await page.getByRole('button', { name: /ai builder/i }).click();
+  const aiDialog = page.getByRole('dialog', { name: /ai builder/i });
+  await aiDialog.waitFor({ timeout: 5000 });
+  const aiBox = await aiDialog.boundingBox();
+  if (!aiBox || aiBox.x < -1 || aiBox.x + aiBox.width > viewportWidth + 1) {
+    fail(`${viewportName} AI Builder modal is clipped or outside the viewport`);
+  } else {
+    pass(`${viewportName} AI Builder modal stays inside ${viewportWidth}px`);
+  }
+  await page.getByRole('button', { name: /generate power hour/i }).click();
+  await page.getByTestId('ai-builder-preview').waitFor({ timeout: 15000 });
+  const previewCount = await page.locator('[data-testid="ai-builder-preview"] li').count();
+  if (previewCount < 1) fail(`${viewportName} AI Builder preview had no tracks`);
+  else pass(`${viewportName} AI Builder generated a preview from a sample prompt`);
+  await page.keyboard.press('Escape');
+  await aiDialog.waitFor({ state: 'detached', timeout: 5000 });
+  pass(`${viewportName} AI Builder modal opens, generates, and Escape closes it`);
 
   await assertNoHorizontalOverflow(page, `${viewportName} /editor tools`);
 }
@@ -367,7 +386,35 @@ async function checkEditor(page, hourId, viewportName) {
   await page.getByRole('button', { name: 'Close AirPlay help' }).click();
   pass(`${viewportName} AirPlay tip opened and closed`);
 
+  const sipToggle = page.getByRole('button', { name: /show sip counter|hide sip counter/i });
+  if (!(await page.getByTestId('sip-counter-summary').isVisible().catch(() => false))) {
+    await sipToggle.click();
+  }
+  await page.getByTestId('sip-counter-summary').waitFor({ timeout: 5000 });
+  pass(`${viewportName} Beer Counter toggle shows the running sip total`);
+  await assertNoHorizontalOverflow(page, `${viewportName} player beer counter`);
+  if (await page.getByTestId('sip-counter-summary').isVisible().catch(() => false)) {
+    await sipToggle.click();
+  }
+
+  const lyricsToggle = page.getByRole('button', { name: /show lyrics|hide lyrics/i });
+  await lyricsToggle.click();
+  await page.getByTestId('lyrics-panel').waitFor({ timeout: 5000 });
+  pass(`${viewportName} Lyrics panel opens`);
+  await assertNoHorizontalOverflow(page, `${viewportName} player lyrics panel`);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('lyrics-panel').waitFor({ state: 'detached', timeout: 5000 });
+  pass(`${viewportName} Lyrics panel closes with Escape`);
+
   await page.getByRole('button', { name: 'Toggle TV mode' }).click();
+  if (!(await page.getByTestId('sip-counter-summary').isVisible().catch(() => false))) {
+    await page.getByRole('button', { name: /show sip counter|hide sip counter/i }).click();
+  }
+  await page.getByTestId('sip-counter-summary').waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: /show lyrics|hide lyrics/i }).click();
+  await page.getByTestId('lyrics-panel').waitFor({ timeout: 5000 });
+  await assertNoHorizontalOverflow(page, `${viewportName} TV Mode beer counter and lyrics`);
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Exit TV' }).click();
   pass(`${viewportName} TV Mode entered and exited`);
 }

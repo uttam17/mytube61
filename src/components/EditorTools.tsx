@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { ClipboardPaste, Search, ShieldCheck } from 'lucide-react';
+import { ClipboardPaste, Search, ShieldCheck, Sparkles } from 'lucide-react';
+import { EditorAiBuilderModal } from '@/components/EditorAiBuilderModal';
 import { EditorClipCheck } from '@/components/EditorClipCheck';
 import { EditorImportModal } from '@/components/EditorImportModal';
 import { EditorSearchModal } from '@/components/EditorSearchModal';
@@ -13,6 +14,7 @@ export function EditorTools() {
   const [importOpen, setImportOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
 
   if (!canEdit) return null;
 
@@ -48,11 +50,20 @@ export function EditorTools() {
               <span className="bg-red-500 text-white rounded-full px-1.5 text-[9px]">{unavailableCount}</span>
             )}
           </button>
+          <button
+            type="button"
+            onClick={() => setAiOpen(true)}
+            className="min-h-11 flex-1 sm:flex-none px-3 rounded-lg bg-surface border border-surface-light hover:border-primary text-text-main font-mono text-[10px] uppercase tracking-widest flex items-center justify-center gap-2"
+          >
+            <Sparkles size={14} />
+            AI Builder
+          </button>
         </div>
       </div>
       <EditorImportModal open={importOpen} onClose={() => setImportOpen(false)} />
       <EditorSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <EditorClipCheck open={checkOpen} onClose={() => setCheckOpen(false)} />
+      <EditorAiBuilderModal open={aiOpen} onClose={() => setAiOpen(false)} />
     </>
   );
 }
