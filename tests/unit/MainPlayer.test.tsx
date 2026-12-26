@@ -55,6 +55,14 @@ vi.mock('@/lib/wakeLock', () => ({
   releaseScreenWakeLock: vi.fn(async () => undefined),
 }));
 
+vi.mock('@/lib/lyrics', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/lyrics')>('@/lib/lyrics');
+  return {
+    ...actual,
+    fetchLyricsForTitle: vi.fn(async () => null),
+  };
+});
+
 function seedClips() {
   const clips = Array.from({ length: 61 }, (_, index) => createEmptyClip(index + 1));
   clips[0] = { ...clips[0], url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', start: 10, end: 20, videoId: 'dQw4w9WgXcQ' };
@@ -209,6 +217,23 @@ describe('MainPlayer', () => {
     await user.click(screen.getByRole('button', { name: 'AirPlay and TV casting help' }));
     await user.click(screen.getByTestId('airplay-tip-backdrop'));
     expect(screen.queryByRole('dialog', { name: 'AirPlay and TV casting help' })).not.toBeInTheDocument();
+  });
+
+  it('renders standard-view lyrics outside the overflow-hidden player card', async () => {
+    const user = await renderReadyPlayer();
+    await user.click(screen.getByRole('button', { name: 'Show lyrics' }));
+
+    const playerCard = screen.getByTestId('player-card');
+    const videoStage = screen.getByTestId('player-video-stage');
+    const lyricsPanel = await screen.findByTestId('lyrics-panel');
+    const lyricsDock = screen.getByTestId('lyrics-dock');
+
+    expect(playerCard.className).toContain('overflow-hidden');
+    expect(playerCard.contains(lyricsPanel)).toBe(false);
+    expect(videoStage.contains(lyricsPanel)).toBe(false);
+    expect(lyricsDock.contains(lyricsPanel)).toBe(true);
+    expect(playerCard.contains(screen.getByRole('button', { name: 'Play' }))).toBe(true);
+    expect(playerCard.contains(screen.getByRole('button', { name: 'Show sip counter' }))).toBe(true);
   });
 
   it('enters TV Mode and Exit TV closes the mode and any AirPlay tip', async () => {

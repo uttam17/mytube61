@@ -36,6 +36,7 @@ All three commands must finish with zero errors and zero warnings.
 - AI Builder local prompt scoring, deduplication, and 61-clip capping, plus Gemini JSON validation that rejects unknown or hallucinated video IDs
 - AI Builder era/genre priority: `"2000s college tailgate with hip-hop"` ranks 2000s / hip-hop catalog tracks ahead of 80s rock
 - Lyrics panel docked layout keeps `min-h-[160px] max-h-[260px]` on the standard-view scroll body; TV Mode stays an overlay
+- Standard-view Lyrics renders outside the player's overflow-hidden video/card so Play/Prev/Skip and Sips stay reachable
 
 ## 2. Preview URL checks
 
@@ -47,7 +48,7 @@ PREVIEW_URL=https://your-preview-host.example npm run qa:preview
 
 Optional: `HOUR_ID=<publicHourId>` if you also want a Firestore hour checked. The home catalog now includes curated seeded hours even when Firestore is empty.
 
-The script checks mobile `390x844` and desktop `1280x800`:
+The script checks mobile `390x844` and desktop `1280x800`, plus extra Lyrics/Sips layout passes at `1280x720` and `1440x1000`:
 
 - `/` loads the hero and public catalog after Firestore hour links appear
 - `/hour?id=...` shows tracklist titles, YouTube thumbnails, Share, and Copy Link
@@ -57,6 +58,7 @@ The script checks mobile `390x844` and desktop `1280x800`:
 - Player **Sips** / Beer Counter toggle works in standard view and TV Mode, shows running sips and beer equivalents, and does not crowd or clip mobile controls
 - Player **Lyrics** toggle works in standard view and TV Mode, closes with Escape or toggling off, never blocks Play/Skip, and does not overflow at 390px. Missing lyrics show “No lyrics found for this clip”
 - At **1280x800** and **390x844**, with **both Sips and Lyrics open** in standard player view, the lyrics scroll body (`[data-testid="lyrics-scroll"]`) must have visible height `>= 120px` (`rect.height >= 120`) so desktop 1280x800 clipping cannot hide the lyric lines. TV Mode may keep the overlay layout
+- With both Sips and Lyrics open at 1280×800 and 1280×720, Play/Prev/Skip and Sips controls remain unclipped and clickable while Lyrics stays >=120px tall. Standard-view Lyrics must render outside the player's `overflow-hidden` card (beside the player on desktop, below it on smaller screens) so those controls cannot be pushed out of bounds
 - Bulk Paste: paste mixed YouTube URLs/IDs, confirm parsed / duplicate / invalid counts, then Fill empty slots vs Replace from clip #1
 - Playlist Import: with `NEXT_PUBLIC_YOUTUBE_API_KEY` set, preview a `list=` URL and apply up to 61 items. Without a key, confirm the friendly note and **Switch to Bulk Paste**
 - Clip Search: catalog search works with no API key and can Add a public-hour clip to the selected empty slot or next open slot. YouTube Search appears only when the API key is set; otherwise **Open YouTube Search** is offered

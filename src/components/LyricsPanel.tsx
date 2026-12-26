@@ -66,7 +66,7 @@ export function LyricsPanel({ open, title, channel, currentTime, onClose, layout
     <div
       className={
         docked
-          ? 'relative z-20 mx-2 mb-2 mt-2 max-w-full overflow-hidden rounded-xl border border-surface-light bg-black/90 flex flex-col min-w-0 shrink-0'
+          ? 'relative z-20 max-w-full overflow-hidden rounded-xl border border-surface-light bg-black/90 flex flex-col min-w-0 shrink-0'
           : 'absolute inset-x-2 bottom-2 top-2 z-20 max-w-full overflow-hidden rounded-xl border border-surface-light bg-black/85 backdrop-blur-sm flex flex-col min-w-0'
       }
       data-testid="lyrics-panel"
