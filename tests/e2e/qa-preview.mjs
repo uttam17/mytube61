@@ -393,18 +393,26 @@ async function checkEditor(page, hourId, viewportName) {
   await page.getByTestId('sip-counter-summary').waitFor({ timeout: 5000 });
   pass(`${viewportName} Beer Counter toggle shows the running sip total`);
   await assertNoHorizontalOverflow(page, `${viewportName} player beer counter`);
-  if (await page.getByTestId('sip-counter-summary').isVisible().catch(() => false)) {
-    await sipToggle.click();
-  }
 
   const lyricsToggle = page.getByRole('button', { name: /show lyrics|hide lyrics/i });
   await lyricsToggle.click();
   await page.getByTestId('lyrics-panel').waitFor({ timeout: 5000 });
   pass(`${viewportName} Lyrics panel opens`);
+  const lyricsScroll = page.getByTestId('lyrics-scroll');
+  await lyricsScroll.waitFor({ timeout: 5000 });
+  const lyricsBox = await lyricsScroll.boundingBox();
+  if (!lyricsBox || lyricsBox.height < 120) {
+    fail(`${viewportName} standard player Lyrics + Sips scroll body height is ${lyricsBox ? Math.round(lyricsBox.height) : 0}px, expected >= 120px`);
+  } else {
+    pass(`${viewportName} Lyrics + Sips scroll body stays readable at ${Math.round(lyricsBox.height)}px`);
+  }
   await assertNoHorizontalOverflow(page, `${viewportName} player lyrics panel`);
   await page.keyboard.press('Escape');
   await page.getByTestId('lyrics-panel').waitFor({ state: 'detached', timeout: 5000 });
   pass(`${viewportName} Lyrics panel closes with Escape`);
+  if (await page.getByTestId('sip-counter-summary').isVisible().catch(() => false)) {
+    await sipToggle.click();
+  }
 
   await page.getByRole('button', { name: 'Toggle TV mode' }).click();
   if (!(await page.getByTestId('sip-counter-summary').isVisible().catch(() => false))) {

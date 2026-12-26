@@ -48,21 +48,26 @@ const STOP_WORDS = new Set([
 ]);
 
 const ERA_ALIASES: Record<string, string[]> = {
-  '80s': ['80s', '1980', 'eighties', 'mtv'],
-  '90s': ['90s', '1990', 'nineties', 'trl'],
-  '2000s': ['2000s', '2000', 'y2k', 'college', 'tailgate'],
-  '2010s': ['2010s', '2010', 'streaming'],
+  '80s': ['80s', '1980s', '1980', 'eighties'],
+  '90s': ['90s', '1990s', '1990', 'nineties'],
+  '2000s': ['2000s', '2000', 'y2k'],
+  '2010s': ['2010s', '2010'],
 };
 
 const GENRE_ALIASES: Record<string, string[]> = {
   'hip-hop': ['hip-hop', 'hiphop', 'hip hop', 'rap'],
+  'pop-punk': ['pop-punk', 'pop punk'],
   pop: ['pop', 'sing-along', 'singalong', 'sing alongs', 'sing-alongs'],
-  rock: ['rock', 'pop-punk', 'pop punk', 'punk', 'arena'],
-  country: ['country', 'tailgate'],
-  edm: ['edm', 'festival', 'dance', 'rave'],
-  'party-classics': ['party', 'karaoke', 'pregame', 'throwback'],
-  throwbacks: ['throwback', 'throwbacks', 'classic'],
+  rock: ['rock', 'arena rock'],
+  country: ['country'],
+  edm: ['edm', 'festival', 'rave'],
+  'rnb-soul': ['r&b', 'rnb', 'r and b', 'soul'],
+  'indie-alt': ['indie', 'alt', 'alternative'],
+  'party-classics': ['party classics', 'karaoke'],
+  throwbacks: ['throwback', 'throwbacks'],
 };
+
+const ERA_KEYS = ['80s', '90s', '2000s', '2010s'] as const;
 
 export function getGeminiApiKey(): string | null {
   const key = process.env.NEXT_PUBLIC_GEMINI_API_KEY?.trim();
@@ -85,7 +90,36 @@ function tokenize(prompt: string): string[] {
 }
 
 function songHaystack(song: VerifiedSong): string {
-  return `${song.title} ${song.channel} ${song.categories.join(' ')} ${song.hourNames.join(' ')}`.toLowerCase();
+  return `${song.title} ${song.channel} ${song.categories.join(' ')} ${song.hourNames.join(' ')} ${song.hourBlurbs.join(' ')}`.toLowerCase();
+}
+
+function promptHasAlias(prompt: string, alias: string): boolean {
+  const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i').test(prompt);
+}
+
+function requestedEras(prompt: string): string[] {
+  return ERA_KEYS.filter((era) => ERA_ALIASES[era].some((alias) => promptHasAlias(prompt, alias)));
+}
+
+function requestedGenres(prompt: string): string[] {
+  return Object.entries(GENRE_ALIASES)
+    .filter(([, aliases]) => aliases.some((alias) => promptHasAlias(prompt, alias)))
+    .map(([genre]) => genre);
+}
+
+function songMatchesGenre(song: VerifiedSong, genre: string): boolean {
+  const haystack = songHaystack(song);
+  if (genre === 'pop-punk') {
+    return haystack.includes('pop-punk') || haystack.includes('pop punk') || song.hourNames.some((name) => /pop-punk/i.test(name));
+  }
+  if (genre === 'pop') {
+    return song.categories.includes('pop') || /\bpop\b/.test(haystack);
+  }
+  if (genre === 'rock') {
+    return song.categories.includes('rock') || /\brock\b/.test(haystack);
+  }
+  return song.categories.includes(genre) || GENRE_ALIASES[genre]?.some((alias) => haystack.includes(alias)) === true;
 }
 
 function energyScore(song: VerifiedSong): number {
@@ -102,22 +136,35 @@ function energyScore(song: VerifiedSong): number {
 export function scoreSongForPrompt(song: VerifiedSong, prompt: string): number {
   const tokens = tokenize(prompt);
   const haystack = songHaystack(song);
+  const eras = requestedEras(prompt);
+  const genres = requestedGenres(prompt);
   let score = 0;
 
   for (const token of tokens) {
-    if (haystack.includes(token)) score += token.length > 4 ? 4 : 2;
+    if (haystack.includes(token)) score += token.length > 4 ? 3 : 1;
   }
 
-  for (const [era, aliases] of Object.entries(ERA_ALIASES)) {
-    if (aliases.some((alias) => prompt.toLowerCase().includes(alias)) && (song.categories.includes(era) || haystack.includes(era))) {
-      score += 6;
+  for (const era of eras) {
+    if (song.categories.includes(era) || song.hourNames.some((name) => name.toLowerCase().includes(era))) {
+      score += 28;
+    } else if (haystack.includes(era)) {
+      score += 10;
+    } else if (song.categories.some((category) => ERA_KEYS.includes(category as (typeof ERA_KEYS)[number]))) {
+      score -= 16;
     }
   }
 
-  for (const [genre, aliases] of Object.entries(GENRE_ALIASES)) {
-    if (aliases.some((alias) => prompt.toLowerCase().includes(alias)) && (song.categories.includes(genre) || aliases.some((alias) => haystack.includes(alias)))) {
-      score += 5;
+  for (const genre of genres) {
+    if (song.categories.includes(genre) || (genre === 'pop-punk' && songMatchesGenre(song, 'pop-punk'))) {
+      score += 24;
+    } else if (songMatchesGenre(song, genre)) {
+      score += 14;
     }
+  }
+
+  if (/\b(college|tailgate)\b/i.test(prompt)) {
+    if (song.hourNames.some((name) => /college|tailgate|pregame|party/i.test(name))) score += 8;
+    if (song.categories.includes('pregame') || song.categories.includes('party-classics')) score += 4;
   }
 
   return score;
@@ -173,7 +220,10 @@ export function curateLocalPowerHour(prompt: string, clipCount = AI_BUILDER_DEFA
   const matched = scored.filter((item) => item.score > 0).map((item) => item.song);
   const filler = scored.filter((item) => item.score <= 0).map((item) => item.song);
   const selected = uniqueByVideoId([...matched, ...filler]).slice(0, requestedCount);
-  const sequenced = sequenceEnergyArc(selected);
+  const sequenced = sequenceEnergyArc(selected).sort((a, b) => {
+    const scoreDelta = scoreSongForPrompt(b, prompt) - scoreSongForPrompt(a, prompt);
+    return scoreDelta || a.title.localeCompare(b.title);
+  });
 
   return {
     title: titleFromPrompt(prompt),

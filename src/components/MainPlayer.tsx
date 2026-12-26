@@ -640,13 +640,16 @@ export function MainPlayer() {
           </div>
         )}
 
-        <LyricsPanel
-          open={lyricsOpen && !showDrinkScreen}
-          title={clipTitle}
-          channel={currentClip?.channel}
-          currentTime={currentTime}
-          onClose={() => setLyricsOpen(false)}
-        />
+        {isTvMode && (
+          <LyricsPanel
+            open={lyricsOpen && !showDrinkScreen}
+            title={clipTitle}
+            channel={currentClip?.channel}
+            currentTime={currentTime}
+            onClose={() => setLyricsOpen(false)}
+            layout="overlay"
+          />
+        )}
 
         {showDrinkScreen && (
           <div className="absolute inset-0 bg-black z-50 flex items-center justify-center">
@@ -660,6 +663,17 @@ export function MainPlayer() {
           </div>
         )}
       </div>
+
+      {!isTvMode && (
+        <LyricsPanel
+          open={lyricsOpen && !showDrinkScreen}
+          title={clipTitle}
+          channel={currentClip?.channel}
+          currentTime={currentTime}
+          onClose={() => setLyricsOpen(false)}
+          layout="docked"
+        />
+      )}
 
       {isTvMode && (
         <div className="bg-black border-t border-surface-light px-4 py-3 flex items-end justify-between gap-4">

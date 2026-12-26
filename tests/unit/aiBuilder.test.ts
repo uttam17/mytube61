@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   clampClipCount,
   curateLocalPowerHour,
+  scoreSongForPrompt,
   validateGeminiBuilderResponse,
 } from '@/lib/aiBuilder';
 import { getVerifiedCatalogIds, getVerifiedCatalogSongs } from '@/lib/verifiedCatalog';
@@ -27,6 +28,24 @@ describe('AI Builder local curator', () => {
     const rockHaystack = rock.clips.map((clip) => `${clip.title} ${clip.channel}`).join(' ').toLowerCase();
     expect(rockHaystack.length).toBeGreaterThan(0);
     expect(rock.title.toLowerCase()).toContain('80s');
+  });
+
+  it('ranks 2000s and hip-hop catalog matches ahead of 80s rock for a tailgate prompt', () => {
+    const prompt = '2000s college tailgate with hip-hop';
+    const catalog = getVerifiedCatalogSongs();
+    const ranked = [...catalog].sort((a, b) => scoreSongForPrompt(b, prompt) - scoreSongForPrompt(a, prompt));
+    const top = ranked.slice(0, 12);
+    const topHaystack = top.map((song) => `${song.title} ${song.channel} ${song.categories.join(' ')} ${song.hourNames.join(' ')}`).join(' | ').toLowerCase();
+
+    expect(top.some((song) => song.categories.includes('2000s') || song.categories.includes('hip-hop'))).toBe(true);
+    expect(top.filter((song) => song.categories.includes('2000s') || song.categories.includes('hip-hop')).length).toBeGreaterThanOrEqual(8);
+    expect(topHaystack).not.toMatch(/metallica|queen/);
+
+    const hour = curateLocalPowerHour(prompt, 61);
+    const leading = hour.clips.slice(0, 10);
+    const leadingSongs = leading.map((clip) => catalog.find((song) => song.videoId === clip.videoId));
+    expect(leadingSongs.every((song) => song && (song.categories.includes('2000s') || song.categories.includes('hip-hop') || song.categories.includes('rock')))).toBe(true);
+    expect(leadingSongs.filter((song) => song?.categories.includes('80s') && !song.categories.includes('2000s') && !song.categories.includes('hip-hop')).length).toBe(0);
   });
 });
 

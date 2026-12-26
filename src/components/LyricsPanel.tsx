@@ -10,15 +10,20 @@ import {
   type LyricsResult,
 } from '@/lib/lyrics';
 
+export type LyricsPanelLayout = 'overlay' | 'docked';
+
 interface LyricsPanelProps {
   open: boolean;
   title: string;
   channel?: string;
   currentTime: number;
   onClose: () => void;
+  layout?: LyricsPanelLayout;
 }
 
-export function LyricsPanel({ open, title, channel, currentTime, onClose }: LyricsPanelProps) {
+export const LYRICS_DOCKED_SCROLL_CLASS = 'min-h-[160px] max-h-[260px]';
+
+export function LyricsPanel({ open, title, channel, currentTime, onClose, layout = 'overlay' }: LyricsPanelProps) {
   const [payload, setPayload] = useState<{ key: string; result: LyricsResult | null } | null>(null);
   const parsed = useMemo(() => parseTrackForLyrics(title, channel), [title, channel]);
   const requestKey = `${title}::${channel || ''}`;
@@ -55,10 +60,17 @@ export function LyricsPanel({ open, title, channel, currentTime, onClose }: Lyri
 
   if (!open) return null;
 
+  const docked = layout === 'docked';
+
   return (
     <div
-      className="absolute inset-x-2 bottom-2 top-2 z-20 max-w-full overflow-hidden rounded-xl border border-surface-light bg-black/85 backdrop-blur-sm flex flex-col min-w-0"
+      className={
+        docked
+          ? 'relative z-20 mx-2 mb-2 mt-2 max-w-full overflow-hidden rounded-xl border border-surface-light bg-black/90 flex flex-col min-w-0 shrink-0'
+          : 'absolute inset-x-2 bottom-2 top-2 z-20 max-w-full overflow-hidden rounded-xl border border-surface-light bg-black/85 backdrop-blur-sm flex flex-col min-w-0'
+      }
       data-testid="lyrics-panel"
+      data-layout={layout}
       role="region"
       aria-label="Karaoke lyrics"
     >
@@ -77,7 +89,12 @@ export function LyricsPanel({ open, title, channel, currentTime, onClose }: Lyri
           <X size={18} />
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 min-w-0">
+      <div
+        className={`overflow-y-auto overflow-x-hidden px-3 py-3 min-w-0 ${
+          docked ? `${LYRICS_DOCKED_SCROLL_CLASS} h-[200px]` : 'flex-1'
+        }`}
+        data-testid="lyrics-scroll"
+      >
         {loading && (
           <p className="text-xs font-mono text-text-muted uppercase tracking-widest">Looking up lyrics…</p>
         )}

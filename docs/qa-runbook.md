@@ -34,6 +34,8 @@ All three commands must finish with zero errors and zero warnings.
 - Sip/beer counter math, sip size presets (Light 0.5 oz, Standard 1 oz, Heavy 1.5 oz, Water / NA), and milestone callouts at clips 15, 30, 45, 60, and 61
 - YouTube title cleaner (`parseTrackForLyrics`) across common music video title formats
 - AI Builder local prompt scoring, deduplication, and 61-clip capping, plus Gemini JSON validation that rejects unknown or hallucinated video IDs
+- AI Builder era/genre priority: `"2000s college tailgate with hip-hop"` ranks 2000s / hip-hop catalog tracks ahead of 80s rock
+- Lyrics panel docked layout keeps `min-h-[160px] max-h-[260px]` on the standard-view scroll body; TV Mode stays an overlay
 
 ## 2. Preview URL checks
 
@@ -54,6 +56,7 @@ The script checks mobile `390x844` and desktop `1280x800`:
 - **AI Builder**: open the modal, generate a preview from a sample prompt such as `90s pop sing-alongs`, confirm real titles and thumbnails, confirm the mode badge reads **Local Verified Catalog** or **Gemini**, then Escape-close. The modal must stay inside the viewport at 390px and 1280px. Apply with **Fill empty slots** or **Replace from clip #1**
 - Player **Sips** / Beer Counter toggle works in standard view and TV Mode, shows running sips and beer equivalents, and does not crowd or clip mobile controls
 - Player **Lyrics** toggle works in standard view and TV Mode, closes with Escape or toggling off, never blocks Play/Skip, and does not overflow at 390px. Missing lyrics show “No lyrics found for this clip”
+- At **1280x800** and **390x844**, with **both Sips and Lyrics open** in standard player view, the lyrics scroll body (`[data-testid="lyrics-scroll"]`) must have visible height `>= 120px` (`rect.height >= 120`) so desktop 1280x800 clipping cannot hide the lyric lines. TV Mode may keep the overlay layout
 - Bulk Paste: paste mixed YouTube URLs/IDs, confirm parsed / duplicate / invalid counts, then Fill empty slots vs Replace from clip #1
 - Playlist Import: with `NEXT_PUBLIC_YOUTUBE_API_KEY` set, preview a `list=` URL and apply up to 61 items. Without a key, confirm the friendly note and **Switch to Bulk Paste**
 - Clip Search: catalog search works with no API key and can Add a public-hour clip to the selected empty slot or next open slot. YouTube Search appears only when the API key is set; otherwise **Open YouTube Search** is offered
@@ -84,7 +87,7 @@ On a real iPhone:
 3. If autoplay is blocked, tap **Tap to Start Power Hour**.
 4. Confirm Play becomes Pause, the countdown moves, Skip/Prev work, and Stop actually pauses audio.
 5. Open the AirPlay tip, close it with `×`, then enter and exit TV Mode.
-6. Toggle **Sips** and **Lyrics** in standard view and TV Mode. Confirm the counter and lyrics panel stay usable at phone width and Escape closes lyrics.
+6. Toggle **Sips** and **Lyrics** in standard view and TV Mode. Confirm the counter and lyrics panel stay usable at phone width, several lyric lines are visible with both panels open, and Escape closes lyrics.
 7. Confirm the phone does not dim during playback.
 8. In the editor, open **AI Builder**, generate a preview, and apply it if you are signed in to edit.
 

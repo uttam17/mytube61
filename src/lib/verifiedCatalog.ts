@@ -8,6 +8,7 @@ export interface VerifiedSong {
   start: number;
   categories: string[];
   hourNames: string[];
+  hourBlurbs: string[];
 }
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -28,6 +29,7 @@ export function getVerifiedCatalogSongs(): VerifiedSong[] {
           if (!existing.categories.includes(category)) existing.categories.push(category);
         }
         if (!existing.hourNames.includes(hour.name)) existing.hourNames.push(hour.name);
+        if (hour.blurb && !existing.hourBlurbs.includes(hour.blurb)) existing.hourBlurbs.push(hour.blurb);
         continue;
       }
       byId.set(clip.videoId, {
@@ -38,6 +40,7 @@ export function getVerifiedCatalogSongs(): VerifiedSong[] {
         start: clip.start || 0,
         categories: [...hour.categories],
         hourNames: [hour.name],
+        hourBlurbs: hour.blurb ? [hour.blurb] : [],
       });
     }
   }
